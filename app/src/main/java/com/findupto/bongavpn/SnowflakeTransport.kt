@@ -17,21 +17,21 @@ class SnowflakeTransport(context: Context) {
     @Synchronized
     fun start(): Int {
         controller?.let { existing ->
-            val port = existing.port("snowflake")
+            val port = existing.port("snowflake").toInt()
             if (port > 0) return port
         }
 
-        val instance = Controller.newController(
+        val instance = Controller(
             stateDir.absolutePath,
             true,
             false,
             "WARN",
             null
-        ) ?: error("Could not initialize the embedded Snowflake transport")
+        )
 
         try {
             instance.start("snowflake", "")
-            val port = instance.port("snowflake")
+            val port = instance.port("snowflake").toInt()
             check(port in 1..65535) { "Snowflake did not open its local SOCKS listener" }
             controller = instance
             return port
