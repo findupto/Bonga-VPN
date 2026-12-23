@@ -433,7 +433,7 @@ class MainActivity : ComponentActivity() {
         status.text = value
         val percent = Regex("(\\d{1,3})%").find(value)?.groupValues?.get(1)?.toIntOrNull()
         val failed = value.startsWith("Connection failed") || value == "VPN permission was not granted"
-        connecting = value != "Disconnected" && !failed && !value.startsWith("Connected ·")
+        connecting = value.startsWith("Starting") || value.startsWith("Preparing") || value.startsWith("Bootstrapping") || value.startsWith("Checking") || value.startsWith("Tor route ready") || value.startsWith("Disconnecting") || percent != null
         progress.isIndeterminate = connecting && percent == null
         progress.progress = (percent ?: if (value.startsWith("Connected ·")) 100 else 0).coerceIn(0, 100)
         progress.visibility = if (connecting || value.startsWith("Connected ·")) View.VISIBLE else View.GONE
