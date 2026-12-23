@@ -235,30 +235,54 @@ class TorVpnService : VpnService() {
         startTorUntilWorking()
     }
 
+    /**
+     * Verify that the exit is genuinely Tor. Country lookup is deliberately
+     * best-effort: geo-IP providers frequently rate-limit or block Tor exits.
+     * A geo-IP outage must never tear down an otherwise healthy VPN tunnel.
+     */
     private fun fetchVerifiedTorExit(): String? {
         val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", TorManager.SOCKS_PORT))
-        return try {
+        val ip = try {
             val check = (URL("https://check.torproject.org/api/ip").openConnection(proxy) as javax.net.ssl.HttpsURLConnection).apply {
-                connectTimeout = 20000
-                readTimeout = 20000
+                connectTimeout = 15_000
+                readTimeout = 15_000
+                setRequestProperty("User-Agent", "BongaVPN/0.9")
             }
-            val checkJson = check.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-            check.disconnect()
-            if (!checkJson.optBoolean("IsTor", false)) return null
-            val ip = checkJson.optString("IP").takeIf { it.isNotBlank() } ?: return null
-            val geo = (URL("https://ipapi.co/json/").openConnection(proxy) as javax.net.ssl.HttpsURLConnection).apply {
-                connectTimeout = 15000
-                readTimeout = 15000
+            try {
+                val json = check.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+                if (!json.optBoolean("IsTor", false)) {
+                    Log.e(TAG, "Tor exit verification returned IsTor=false")
+                    return null
+                }
+                json.optString("IP").takeIf { it.isNotBlank() } ?: run {
+                    Log.e(TAG, "Tor exit verification returned no IP")
+                    return null
+                }
+            } finally {
+                check.disconnect()
             }
-            val geoJson = geo.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-            geo.disconnect()
-            val country = geoJson.optString("country_name").takeIf { it.isNotBlank() }
-                ?: geoJson.optString("country").takeIf { it.isNotBlank() } ?: "Country unknown"
-            "$country · $ip"
         } catch (error: Exception) {
-            Log.w(TAG, "Could not verify Tor exit IP", error)
+            Log.e(TAG, "Tor exit verification request failed", error)
+            return null
+        }
+
+        val country = try {
+            val geo = (URL("https://ipapi.co/$ip/country_name/").openConnection(proxy) as javax.net.ssl.HttpsURLConnection).apply {
+                connectTimeout = 5_000
+                readTimeout = 5_000
+                setRequestProperty("User-Agent", "BongaVPN/0.9")
+            }
+            try {
+                geo.inputStream.bufferedReader().use { it.readText().trim() }
+                    .takeIf { it.isNotBlank() && it.length < 80 && !it.startsWith("{") }
+            } finally {
+                geo.disconnect()
+            }
+        } catch (error: Exception) {
+            Log.w(TAG, "Tor exit country lookup unavailable; keeping verified tunnel up", error)
             null
         }
+        return if (country != null) "$country · $ip" else "Verified Tor exit · $ip · country unavailable"
     }
 
     private fun establishTunnel(): Boolean {
