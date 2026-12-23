@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bonga VPN</string>
+    <string name="notif_channel">Bonga VPN</string>
+    <string name="notif_connecting">Connecting to Tor…</string>
+    <string name="notif_active">Connected through Tor</string>
+    <string name="notif_retrying">Connection failed; retrying safely…</string>
+    <string name="notif_disconnected">Disconnected</string>
+    <string name="notif_disconnect">Disconnect</string>
+</resources>
