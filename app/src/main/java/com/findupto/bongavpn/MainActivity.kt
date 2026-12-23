@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -121,33 +122,40 @@ class MainActivity : ComponentActivity() {
             setTextColor(muted)
         }
         bridgeInput = EditText(this).apply {
-            hint = "Paste an obfs4 or webtunnel bridge line"
+            hint = "Paste bridge lines (one per line): obfs4 or webtunnel"
             setHintTextColor(Color.rgb(135, 153, 177))
             setTextColor(Color.WHITE)
             textSize = 13f
-            minLines = 2
-            maxLines = 3
+            minLines = 3
+            maxLines = 5
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = rounded(Color.rgb(12, 27, 46), dp(10))
-            setText(prefs.getString("bridge_line", "") ?: "")
+            setText(prefs.getString("bridge_pool", prefs.getString("bridge_line", "")) ?: "")
         }
         val saveBridge = Button(this).apply {
-            text = "SAVE BRIDGE"
+            text = "SAVE BRIDGE POOL"
             isAllCaps = false
             setOnClickListener {
-                val value = bridgeInput.text.toString().trim()
-                if (value.isNotEmpty()) {
-                    val type = value.removePrefix("Bridge ").trim().substringBefore(' ').lowercase()
-                    if (type !in setOf("obfs4", "webtunnel")) {
-                        showStatus("Only obfs4 and webtunnel bridge lines are supported")
-                    } else {
-                        prefs.edit().putString("bridge_line", value).apply()
-                        showStatus("Custom $type bridge saved")
-                    }
-                } else {
-                    prefs.edit().remove("bridge_line").apply()
-                    showStatus("Custom bridge cleared")
+                val lines = bridgeInput.text.toString().lines().map { it.trim() }.filter { it.isNotBlank() }
+                val invalid = lines.firstOrNull { line ->
+                    val type = line.removePrefix("Bridge ").trim().substringBefore(' ').lowercase()
+                    type !in setOf("obfs4", "webtunnel")
                 }
+                if (invalid != null) {
+                    showStatus("Every line must be an obfs4 or webtunnel bridge")
+                } else if (lines.size > 6) {
+                    showStatus("Save up to 6 bridge lines")
+                } else {
+                    prefs.edit().remove("bridge_line").putString("bridge_pool", lines.joinToString("\n")).apply()
+                    showStatus(if (lines.isEmpty()) "Custom bridge pool cleared" else "${lines.size} bridge(s) saved · rotation enabled")
+                }
+            }
+        }
+        val getBridges = Button(this).apply {
+            text = "GET OFFICIAL TOR BRIDGES"
+            isAllCaps = false
+            setOnClickListener {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://bridges.torproject.org/options/")))
             }
         }
         val countryLabel = TextView(this).apply {
@@ -195,7 +203,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { toggleVpn() }
         }
         val note = TextView(this).apply {
-            text = "Bonga verifies the Tor exit IP. Paste an obfs4 or WebTunnel bridge above if you have one. Auto does not benchmark fastest countries. IPv4 and IPv6 are routed into the tunnel; UDP-only apps may not work. Enable Android Always-on VPN and Block connections without VPN."
+            text = "Bonga verifies the Tor exit IP. Add up to six obfs4/WebTunnel bridges; Bonga tries them in order. Get bridge lines from the official Tor page (verification may be required). Country Auto is not a fastest-country benchmark. IPv4 and IPv6 are routed into the tunnel; UDP-only apps may not work. Enable Android Always-on VPN and Block connections without VPN."
             textSize = 12f
             setTextColor(muted)
             gravity = Gravity.CENTER
@@ -207,6 +215,7 @@ class MainActivity : ComponentActivity() {
         panel.addView(bridgeLabel)
         panel.addView(bridgeInput, LinearLayout.LayoutParams(-1, dp(76)).apply { topMargin = dp(8) })
         panel.addView(saveBridge, LinearLayout.LayoutParams(-1, dp(46)))
+        panel.addView(getBridges, LinearLayout.LayoutParams(-1, dp(44)))
         panel.addView(countryLabel)
         panel.addView(countryPicker, LinearLayout.LayoutParams(-1, dp(54)))
         root.addView(brand)
