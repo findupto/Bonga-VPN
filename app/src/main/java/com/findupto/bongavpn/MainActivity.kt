@@ -16,6 +16,7 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var connect: Button
     private lateinit var countryPicker: Spinner
+    private lateinit var progress: ProgressBar
     private var connecting = false
 
     private val countries = listOf(
@@ -104,6 +106,12 @@ class MainActivity : ComponentActivity() {
             setPadding(0, dp(9), 0, dp(22))
             gravity = Gravity.CENTER_VERTICAL
         }
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            isIndeterminate = true
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(61, 220, 190))
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.rgb(61, 220, 190))
+        }
         val countryLabel = TextView(this).apply {
             text = "EXIT COUNTRY"
             textSize = 11f
@@ -143,6 +151,7 @@ class MainActivity : ComponentActivity() {
         }
         panel.addView(statusLabel)
         panel.addView(status)
+        panel.addView(progress, LinearLayout.LayoutParams(-1, dp(5)).apply { bottomMargin = dp(22) })
         panel.addView(countryLabel)
         panel.addView(countryPicker, LinearLayout.LayoutParams(-1, dp(54)))
         root.addView(brand)
@@ -188,8 +197,13 @@ class MainActivity : ComponentActivity() {
     private fun showStatus(value: String) {
         if (!::status.isInitialized) return
         status.text = value
-        connecting = value !in listOf("Disconnected", "VPN permission was not granted", "Connection failed")
-        connect.text = if (connecting) "DISCONNECT" else "CONNECT SECURELY"
+        val percent = Regex("(\\d{1,3})%").find(value)?.groupValues?.get(1)?.toIntOrNull()
+        val failed = value.startsWith("Connection failed") || value == "VPN permission was not granted"
+        connecting = value != "Disconnected" && !failed && !value.startsWith("Connected ·")
+        progress.isIndeterminate = connecting && percent == null
+        progress.progress = (percent ?: if (value.startsWith("Connected ·")) 100 else 0).coerceIn(0, 100)
+        progress.visibility = if (connecting || value.startsWith("Connected ·")) View.VISIBLE else View.GONE
+        connect.text = if (connecting) "CANCEL CONNECTION" else if (value.startsWith("Connected ·")) "DISCONNECT" else "CONNECT VPN"
     }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
