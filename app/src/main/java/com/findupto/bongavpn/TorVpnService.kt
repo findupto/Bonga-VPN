@@ -118,38 +118,46 @@ class TorVpnService : VpnService() {
      * clearnet.
      */
     private suspend fun startTorUntilWorking() {
-        while (true) {
-            try {
-                if (!torManager.isRunning) {
-                    Log.i(TAG, "starting embedded Tor engine")
-                    updateNotification("Finding a working Tor route…")
-                    torManager.start(onProgress = { progress -> updateNotification(progress) })
-                }
-                if (torManager.isRunning && socksAlive()) {
-                    Log.i(TAG, "Tor SOCKS endpoint is responding")
-                    if (!hevStarted && !startHev()) throw IllegalStateException("TUN bridge failed to start")
-                    val exitInfo = fetchVerifiedTorExit()
-                    if (exitInfo != null && TProxyService.TProxyIsRunning()) {
-                        engineReady = true
-                        updateNotification("Connected · ${torManager.transportName} · $exitInfo")
-                        return
-                    }
-                    Log.w(TAG, "Exit IP verification failed; refusing to report connected")
-                    stopHev()
-                    torManager.stop()
-                    updateNotification("Route not verified · trying another route…")
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "errore avvio Tor", e)
+        try {
+            updateNotification("Preparing protected tunnel · 1/4")
+            val started = torManager.start { progress -> updateNotification(progress) }
+            if (!started || !torManager.isRunning || !socksAlive()) {
+                failConnection("Connection failed · no Tor route available")
+                return
             }
-            Log.w(TAG, "Tor non ancora operativo, ritento fra ${TOR_RESTART_COOLDOWN_MS}ms")
-            updateNotification("Route unavailable · retrying in 5 seconds")
-            delay(TOR_RESTART_COOLDOWN_MS)
+            updateNotification("Tor route ready · starting traffic bridge · 3/4")
+            if (!hevStarted && !startHev()) {
+                failConnection("Connection failed · traffic bridge could not start")
+                return
+            }
+            updateNotification("Checking exit IP and country · 4/4")
+            val exitInfo = fetchVerifiedTorExit()
+            if (exitInfo == null || !TProxyService.TProxyIsRunning()) {
+                failConnection("Connection failed · exit IP could not be verified")
+                return
+            }
+            engineReady = true
+            updateNotification("Connected · ${torManager.transportName} · $exitInfo")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "VPN startup failed", e)
+            failConnection("Connection failed · ${e.message ?: "startup error"}")
         }
     }
 
+    private fun failConnection(reason: String) {
+        engineReady = false
+        stopHev()
+        torManager.stop()
+        try { tunFd?.close() } catch (_: Exception) {}
+        tunFd = null
+        scope?.coroutineContext?.cancelChildren()
+        scope = null
+        publishStatus(reason)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
     /** Verifica vera del SOCKS5: connessione + handshake iniziale. */
     private fun socksAlive(): Boolean {
         return try {
