@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { toggleVpn() }
         }
         val note = TextView(this).apply {
-            text = "Auto lets Tor select its route. Country choices request that exit country when available; availability and speed depend on volunteer relays. TCP is supported; many UDP-only apps and games may not work."
+            text = "Auto tries Tor directly, then switches to the built-in Snowflake route if needed. Country choices are best-effort. Connections use volunteer relays; TCP is supported, while UDP-only apps and games may not work."
             textSize = 12f
             setTextColor(muted)
             gravity = Gravity.CENTER
