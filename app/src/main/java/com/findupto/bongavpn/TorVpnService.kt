@@ -59,7 +59,7 @@ class TorVpnService : VpnService() {
         private const val CHANNEL_ID = "tor_button_channel"
         private const val NOTIF_ID = 1
         private const val WATCHDOG_INTERVAL_MS = 30_000L
-        private const val TOR_RESTART_COOLDOWN_MS = 20_000L
+        private const val TOR_RESTART_COOLDOWN_MS = 5_000L
         private const val SOCKS_PROBE_TIMEOUT_MS = 4_000
     }
 
@@ -117,8 +117,9 @@ class TorVpnService : VpnService() {
         while (true) {
             try {
                 if (!torManager.isRunning) {
-                    Log.i(TAG, "avvio processo Tor")
-                    torManager.start()
+                    Log.i(TAG, "starting embedded Tor engine")
+                    updateNotification("Finding a working Tor route…")
+                    torManager.start(onProgress = { progress -> updateNotification(progress) })
                 }
                 if (torManager.isRunning && socksAlive()) {
                     Log.i(TAG, "Tor operativo")
@@ -132,7 +133,7 @@ class TorVpnService : VpnService() {
                 Log.e(TAG, "errore avvio Tor", e)
             }
             Log.w(TAG, "Tor non ancora operativo, ritento fra ${TOR_RESTART_COOLDOWN_MS}ms")
-            updateNotification(getString(R.string.notif_retrying))
+            updateNotification("Route unavailable · retrying in 5 seconds")
             delay(TOR_RESTART_COOLDOWN_MS)
         }
     }
