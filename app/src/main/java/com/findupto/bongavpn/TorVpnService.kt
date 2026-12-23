@@ -124,7 +124,7 @@ class TorVpnService : VpnService() {
                 if (torManager.isRunning && socksAlive()) {
                     Log.i(TAG, "Tor operativo")
                     if (!hevStarted && !startHev()) throw IllegalStateException("TUN bridge failed to start")
-                    updateNotification(getString(R.string.notif_active))
+                    updateNotification("Connected · ${torManager.transportName}")
                     return
                 }
             } catch (e: CancellationException) {
