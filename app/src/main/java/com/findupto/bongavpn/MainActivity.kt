@@ -176,6 +176,20 @@ class MainActivity : ComponentActivity() {
             isAllCaps = false
             setOnClickListener { wireGuardFilePicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) }
         }
+        val freeWireGuardGuide = Button(this).apply {
+            text = "GET FREE WIREGUARD PROFILE · PROTON"
+            isAllCaps = false
+            setOnClickListener {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://protonvpn.com/support/wireguard-configurations")))
+            }
+        }
+        val freeVpnOptions = Button(this).apply {
+            text = "FREE VPN PLANS · WINDscribe"
+            isAllCaps = false
+            setOnClickListener {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://windscribe.com/features/windows")))
+            }
+        }
         val saveBridge = Button(this).apply {
             text = "SAVE BRIDGE POOL"
             isAllCaps = false
@@ -259,6 +273,8 @@ class MainActivity : ComponentActivity() {
         panel.addView(protocolLabel)
         panel.addView(protocolPicker, LinearLayout.LayoutParams(-1, dp(52)))
         panel.addView(importWireGuard, LinearLayout.LayoutParams(-1, dp(46)))
+        panel.addView(freeWireGuardGuide, LinearLayout.LayoutParams(-1, dp(44)))
+        panel.addView(freeVpnOptions, LinearLayout.LayoutParams(-1, dp(44)))
         panel.addView(bridgeLabel)
         panel.addView(bridgeInput, LinearLayout.LayoutParams(-1, dp(76)).apply { topMargin = dp(8) })
         panel.addView(saveBridge, LinearLayout.LayoutParams(-1, dp(46)))
