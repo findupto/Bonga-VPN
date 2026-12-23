@@ -19,6 +19,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -30,6 +31,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var countryPicker: Spinner
     private lateinit var progress: ProgressBar
     private lateinit var bridgeInput: EditText
+    private lateinit var publicServerList: LinearLayout
+    private lateinit var serverDirectoryStatus: TextView
     private var connecting = false
 
     private val countries = listOf(
@@ -224,10 +227,84 @@ class MainActivity : ComponentActivity() {
         root.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(34); bottomMargin = dp(20)
         })
+        val serverPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = rounded(Color.rgb(20, 37, 60), dp(18))
+        }
+        val serverTitle = TextView(this).apply {
+            text = "FASTEST FREE SERVERS · LIVE DIRECTORY"
+            textSize = 12f
+            letterSpacing = .08f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }
+        serverDirectoryStatus = TextView(this).apply {
+            text = "Public volunteer servers · tap Refresh to load"
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        val refreshServers = Button(this).apply {
+            text = "REFRESH FREE SERVERS"
+            isAllCaps = false
+            setOnClickListener { refreshPublicServers() }
+        }
+        publicServerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        serverPanel.addView(serverTitle)
+        serverPanel.addView(serverDirectoryStatus)
+        serverPanel.addView(refreshServers)
+        serverPanel.addView(publicServerList)
+        root.addView(serverPanel, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(18)
+        })
         root.addView(connect, LinearLayout.LayoutParams(-1, dp(58)))
         root.addView(note)
-        setContentView(root)
+        val scroll = ScrollView(this).apply { addView(root) }
+        setContentView(scroll)
         showStatus(prefs.getString("status", "Disconnected") ?: "Disconnected")
+        refreshPublicServers()
+    }
+
+    private fun refreshPublicServers() {
+        serverDirectoryStatus.text = "Loading live VPN Gate server list…"
+        publicServerList.removeAllViews()
+        Thread {
+            try {
+                val servers = PublicVpnDirectory.fetch()
+                runOnUiThread {
+                    publicServerList.removeAllViews()
+                    if (servers.isEmpty()) {
+                        serverDirectoryStatus.text = "No servers returned. Try again later."
+                        return@runOnUiThread
+                    }
+                    serverDirectoryStatus.text = "\${servers.size} public OpenVPN relays · sorted by reported ping, then speed"
+                    servers.take(20).forEachIndexed { index, server ->
+                        val item = Button(this).apply {
+                            isAllCaps = false
+                            textSize = 12f
+                            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                            text = (index + 1).toString() + ". " + server.country + " (" + server.countryCode + ") · " + server.ip +
+                                "\\nPing: " + (if (server.pingMs > 0) server.pingMs.toString() + " ms" else "unknown") +
+                                " · Reported: " + server.speedMbps + " Mbps"
+                            setOnClickListener {
+                                getSharedPreferences("vpn_state", MODE_PRIVATE).edit()
+                                    .putString("selected_vpngate_ip", server.ip)
+                                    .putString("selected_vpngate_country", server.country)
+                                    .putString("selected_vpngate_config", server.openVpnConfigBase64)
+                                    .apply()
+                                serverDirectoryStatus.text = "Selected " + server.country + " · " + server.ip + ". OpenVPN connection engine is not integrated yet."
+                            }
+                        }
+                        publicServerList.addView(item, LinearLayout.LayoutParams(-1, dp(66)))
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    serverDirectoryStatus.text = "Could not load servers: " + (error.message ?: "network error")
+                }
+            }
+        }.start()
     }
 
     override fun onStart() {
