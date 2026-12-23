@@ -20,7 +20,7 @@ The connection engine now tries a normal Tor route first and automatically falls
 Obfs4 and WebTunnel are not yet enabled because they require valid bridge lines obtained from the Tor Project; Bonga does not hard-code stale/private bridge credentials. Bonga accepts up to six manually supplied obfs4 and WebTunnel bridge lines, starts the corresponding embedded IPtProxy transport, and tests them in order, rotating to the next saved line when bootstrap fails. The app links to the Tor Project bridge distribution page; obtaining bridges may require the Tor Project verification/CAPTCHA flow and is intentionally completed there rather than bypassing it. Bonga does not fabricate bridge credentials or automatically fetch Rdsys bridges. Country selection remains best-effort; automatic live fastest-country benchmarking is not implemented. Tor chooses circuits dynamically, and a selected exit country remains best-effort. Snowflake and the direct route still need testing on real Android networks, including networks that block Tor.
 
 
-## Public server directory (0.8.0)
+## Public server directory (0.8.0) and protocol expansion (0.9.0)
 
 Bonga can retrieve the live VPN Gate public relay directory over HTTPS, show the top 20 relays ordered by the directory's reported ping and throughput, and save a selected relay's published OpenVPN profile locally. These are volunteer-operated servers; reported speed and ping are not measurements from the phone and do not guarantee availability, privacy, or performance. Do not use untrusted public relays for sensitive activity.
 
