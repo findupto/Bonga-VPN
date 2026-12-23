@@ -14,7 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout Bonga
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -22,6 +22,21 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+
+      - name: Fetch pinned TUN bridge source
+        run: |
+          git clone https://github.com/bashcore/tor-button.git /tmp/tor-button
+          git -C /tmp/tor-button checkout 7bc8248b32c716f5ca03272fb6ac83f528887739
+          mkdir -p app/src/main/jni
+          cp -a /tmp/tor-button/app/src/main/jni/hev-socks5-tunnel app/src/main/jni/
+          cp /tmp/tor-button/app/src/main/jni/Android.mk app/src/main/jni/upstream-Android.mk
+          cp /tmp/tor-button/app/src/main/jni/Application.mk app/src/main/jni/upstream-Application.mk
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
