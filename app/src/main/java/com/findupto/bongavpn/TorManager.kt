@@ -142,6 +142,13 @@ class TorManager(private val context: Context) {
 
         if (bootstrapped && process.isAlive) {
             torProcess = process
+            Thread({
+                try {
+                    reader.forEachLine { line -> Log.v(TAG, line) }
+                } catch (error: Exception) {
+                    Log.d(TAG, "Tor log stream closed", error)
+                }
+            }, "Bonga-Tor-Log").apply { isDaemon = true; start() }
             return true
         }
         Log.w(TAG, "Tor route did not bootstrap within ${timeoutMs}ms")
