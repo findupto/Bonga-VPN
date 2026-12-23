@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
     private var connecting = false
 
     private val countries = listOf(
-        "Auto · Best available route" to "AUTO",
+        "Auto · Tor selects exit (not speed-tested)" to "AUTO",
         "United States" to "US", "United Kingdom" to "GB",
         "Germany" to "DE", "Netherlands" to "NL", "France" to "FR",
         "Switzerland" to "CH", "Sweden" to "SE", "Canada" to "CA",
@@ -157,7 +157,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { toggleVpn() }
         }
         val note = TextView(this).apply {
-            text = "Bonga only reports Connected after verifying a Tor exit IP. The status shows the detected exit country and IP. TCP is supported; UDP-only apps and games may not work."
+            text = "Bonga verifies the Tor exit IP before connecting. Auto lets Tor choose an exit; it does not measure the fastest country. IPv4 and IPv6 are routed into the tunnel; UDP-only apps and games may not work. Enable Android Always-on VPN and Block connections without VPN for the strongest leak protection."
             textSize = 12f
             setTextColor(muted)
             gravity = Gravity.CENTER
