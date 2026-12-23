@@ -22,6 +22,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.Proxy
+import java.net.URL
+import org.json.JSONObject
 
 /**
  * Cattura tutto il traffico del telefono (IPv4 e IPv6) con una VpnService,
@@ -123,11 +126,18 @@ class TorVpnService : VpnService() {
                     torManager.start(onProgress = { progress -> updateNotification(progress) })
                 }
                 if (torManager.isRunning && socksAlive()) {
-                    Log.i(TAG, "Tor operativo")
+                    Log.i(TAG, "Tor SOCKS endpoint is responding")
                     if (!hevStarted && !startHev()) throw IllegalStateException("TUN bridge failed to start")
-                    engineReady = true
-                    updateNotification("Connected · ${torManager.transportName}")
-                    return
+                    val exitInfo = fetchVerifiedTorExit()
+                    if (exitInfo != null && TProxyService.TProxyIsRunning()) {
+                        engineReady = true
+                        updateNotification("Connected · ${torManager.transportName} · $exitInfo")
+                        return
+                    }
+                    Log.w(TAG, "Exit IP verification failed; refusing to report connected")
+                    stopHev()
+                    torManager.stop()
+                    updateNotification("Route not verified · trying another route…")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -186,7 +196,10 @@ class TorVpnService : VpnService() {
                     // During first bootstrap, startTorUntilWorking owns retries.
                     continue
                 }
-                if (hevStarted && !TProxyService.TProxyIsRunning()) {\n                    Log.e(TAG, "watchdog: native TUN bridge stopped, restarting")\n                    hevStarted = false\n                }\n                if (!hevStarted && torManager.isRunning && socksAlive()) {
+                if (hevStarted && !TProxyService.TProxyIsRunning()) {
+                    Log.e(TAG, "watchdog: native TUN bridge stopped, restarting")
+                    hevStarted = false
+                }\n                if (!hevStarted && torManager.isRunning && socksAlive()) {
                     if (!startHev()) Log.e(TAG, "watchdog: TUN bridge restart failed")
                 }
                 if (!socksAlive()) {
@@ -211,6 +224,32 @@ class TorVpnService : VpnService() {
         updateNotification(getString(R.string.notif_retrying))
         torManager.stop()
         startTorUntilWorking()
+    }
+
+    private fun fetchVerifiedTorExit(): String? {
+        val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", TorManager.SOCKS_PORT))
+        return try {
+            val check = (URL("https://check.torproject.org/api/ip").openConnection(proxy) as javax.net.ssl.HttpsURLConnection).apply {
+                connectTimeout = 20000
+                readTimeout = 20000
+            }
+            val checkJson = check.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+            check.disconnect()
+            if (!checkJson.optBoolean("IsTor", false)) return null
+            val ip = checkJson.optString("IP").takeIf { it.isNotBlank() } ?: return null
+            val geo = (URL("https://ipapi.co/json/").openConnection(proxy) as javax.net.ssl.HttpsURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 15000
+            }
+            val geoJson = geo.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+            geo.disconnect()
+            val country = geoJson.optString("country_name").takeIf { it.isNotBlank() }
+                ?: geoJson.optString("country").takeIf { it.isNotBlank() } ?: "Country unknown"
+            "$country · $ip"
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not verify Tor exit IP", error)
+            null
+        }
     }
 
     private fun establishTunnel(): Boolean {
