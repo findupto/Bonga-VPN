@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var countryPicker: Spinner
     private lateinit var protocolPicker: Spinner
     private var wireGuardConfigImported = false
+    private var activeProtocol = 0
     private lateinit var progress: ProgressBar
     private lateinit var bridgeInput: EditText
     private lateinit var publicServerList: LinearLayout
@@ -363,8 +364,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleVpn() {
-        if (connecting) {
-            if (selectedProtocol() == 1) {
+        val connected = status.text.toString().startsWith("Connected ·")
+        if (connecting || connected) {
+            if (activeProtocol == 1) {
                 Thread {
                     runCatching { WireGuardController.disconnect(this) }
                     runOnUiThread { showStatus("Disconnected") }
@@ -372,6 +374,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 startService(Intent(this, TorVpnService::class.java).setAction(TorVpnService.ACTION_DISCONNECT))
                 showStatus("Disconnecting…")
+            }
         } else {
             val permission = VpnService.prepare(this)
             if (permission == null) startVpn() else permissionLauncher.launch(permission)
@@ -382,6 +385,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startVpn() {
         connecting = true
+        activeProtocol = selectedProtocol()
         if (selectedProtocol() == 1) {
             if (!wireGuardConfigImported && !WireGuardController.hasSavedConfig(this)) {
                 connecting = false
@@ -401,7 +405,7 @@ class MainActivity : ComponentActivity() {
         }
         if (selectedProtocol() == 2) {
             connecting = false
-            showStatus("OpenVPN profile directory is available, but the OpenVPN engine is not integrated yet")
+            showStatus("Connection failed · OpenVPN engine is not integrated yet")
             return
         }
         showStatus("Starting secure Tor tunnel…")
