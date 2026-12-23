@@ -15,6 +15,7 @@ import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Spinner
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var connect: Button
     private lateinit var countryPicker: Spinner
     private lateinit var progress: ProgressBar
+    private lateinit var bridgeInput: EditText
     private var connecting = false
 
     private val countries = listOf(
@@ -112,6 +114,42 @@ class MainActivity : ComponentActivity() {
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(61, 220, 190))
             indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.rgb(61, 220, 190))
         }
+        val bridgeLabel = TextView(this).apply {
+            text = "OPTIONAL CUSTOM TOR BRIDGE"
+            textSize = 11f
+            letterSpacing = .12f
+            setTextColor(muted)
+        }
+        bridgeInput = EditText(this).apply {
+            hint = "Paste an obfs4 or webtunnel bridge line"
+            setHintTextColor(Color.rgb(135, 153, 177))
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            minLines = 2
+            maxLines = 3
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.rgb(12, 27, 46), dp(10))
+            setText(prefs.getString("bridge_line", "") ?: "")
+        }
+        val saveBridge = Button(this).apply {
+            text = "SAVE BRIDGE"
+            isAllCaps = false
+            setOnClickListener {
+                val value = bridgeInput.text.toString().trim()
+                if (value.isNotEmpty()) {
+                    val type = value.removePrefix("Bridge ").trim().substringBefore(' ').lowercase()
+                    if (type !in setOf("obfs4", "webtunnel")) {
+                        showStatus("Only obfs4 and webtunnel bridge lines are supported")
+                    } else {
+                        prefs.edit().putString("bridge_line", value).apply()
+                        showStatus("Custom $type bridge saved")
+                    }
+                } else {
+                    prefs.edit().remove("bridge_line").apply()
+                    showStatus("Custom bridge cleared")
+                }
+            }
+        }
         val countryLabel = TextView(this).apply {
             text = "EXIT COUNTRY"
             textSize = 11f
@@ -157,7 +195,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { toggleVpn() }
         }
         val note = TextView(this).apply {
-            text = "Bonga verifies the Tor exit IP before connecting. Auto lets Tor choose an exit; it does not measure the fastest country. IPv4 and IPv6 are routed into the tunnel; UDP-only apps and games may not work. Enable Android Always-on VPN and Block connections without VPN for the strongest leak protection."
+            text = "Bonga verifies the Tor exit IP. Paste an obfs4 or WebTunnel bridge above if you have one. Auto does not benchmark fastest countries. IPv4 and IPv6 are routed into the tunnel; UDP-only apps may not work. Enable Android Always-on VPN and Block connections without VPN."
             textSize = 12f
             setTextColor(muted)
             gravity = Gravity.CENTER
@@ -166,6 +204,9 @@ class MainActivity : ComponentActivity() {
         panel.addView(statusLabel)
         panel.addView(status)
         panel.addView(progress, LinearLayout.LayoutParams(-1, dp(5)).apply { bottomMargin = dp(22) })
+        panel.addView(bridgeLabel)
+        panel.addView(bridgeInput, LinearLayout.LayoutParams(-1, dp(76)).apply { topMargin = dp(8) })
+        panel.addView(saveBridge, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(countryLabel)
         panel.addView(countryPicker, LinearLayout.LayoutParams(-1, dp(54)))
         root.addView(brand)
