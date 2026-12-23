@@ -76,30 +76,34 @@ class TorManager(private val context: Context) {
 
         val selected = context.getSharedPreferences("vpn_state", Context.MODE_PRIVATE)
             .getString("exit_country", "AUTO") ?: "AUTO"
-        val manualBridge = context.getSharedPreferences("vpn_state", Context.MODE_PRIVATE)
-            .getString("bridge_line", "")?.trim().orEmpty()
-        if (manualBridge.isNotBlank()) {
-            val bridgeType = manualBridge.removePrefix("Bridge ").trim().substringBefore(' ').lowercase()
-            if (bridgeType !in setOf("obfs4", "webtunnel")) {
-                onProgress("Saved bridge ignored · supported manual types are obfs4 and webtunnel")
-            } else {
-                onProgress("Starting your $bridgeType bridge")
+        val prefs = context.getSharedPreferences("vpn_state", Context.MODE_PRIVATE)
+        val bridgePool = prefs.getString("bridge_pool", null)?.lines()?.map { it.trim() }?.filter { it.isNotBlank() }?.take(6)
+            ?: prefs.getString("bridge_line", "")?.trim()?.takeIf { it.isNotBlank() }?.let { listOf(it) }.orEmpty()
+        if (bridgePool.isNotEmpty()) {
+            bridgePool.forEachIndexed { index, bridgeLine ->
+                val normalized = bridgeLine.removePrefix("Bridge ").trim()
+                val bridgeType = normalized.substringBefore(' ').lowercase()
+                if (bridgeType !in setOf("obfs4", "webtunnel")) {
+                    onProgress("Bridge ${index + 1} skipped · unsupported type")
+                    return@forEachIndexed
+                }
+                onProgress("Testing bridge ${index + 1}/${bridgePool.size} · $bridgeType")
                 try {
                     val port = snowflake.startTransport(bridgeType)
-                    if (startAttempt(writeTorrc(port, bridgeLine = manualBridge, transportName = bridgeType), SNOWFLAKE_TIMEOUT_MS, onProgress)) {
-                        activeTransport = "Manual $bridgeType bridge"
+                    if (startAttempt(writeTorrc(port, bridgeLine = normalized, transportName = bridgeType), SNOWFLAKE_TIMEOUT_MS, onProgress)) {
+                        activeTransport = "Bridge ${index + 1} · $bridgeType"
                         return true
                     }
-                    if (selected != "AUTO" && startAttempt(writeTorrc(port, forceAuto = true, bridgeLine = manualBridge, transportName = bridgeType), SNOWFLAKE_TIMEOUT_MS, onProgress)) {
-                        activeTransport = "Manual $bridgeType bridge · automatic exit"
+                    if (selected != "AUTO" && startAttempt(writeTorrc(port, forceAuto = true, bridgeLine = normalized, transportName = bridgeType), SNOWFLAKE_TIMEOUT_MS, onProgress)) {
+                        activeTransport = "Bridge ${index + 1} · $bridgeType · automatic exit"
                         return true
                     }
                 } catch (error: Exception) {
-                    Log.e(TAG, "Manual bridge startup failed", error)
-                    onProgress("Manual bridge failed · trying available routes")
+                    Log.e(TAG, "Bridge ${index + 1} startup failed", error)
                 }
                 snowflake.stop()
             }
+            onProgress("Saved bridge pool unavailable · trying direct Tor and Snowflake")
         }
 
         onProgress("Step 1/4 · testing direct Tor route")
