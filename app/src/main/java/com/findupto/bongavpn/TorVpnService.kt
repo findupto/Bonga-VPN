@@ -132,8 +132,14 @@ class TorVpnService : VpnService() {
             }
             updateNotification("Checking exit IP and country · 4/4")
             val exitInfo = fetchVerifiedTorExit()
-            if (exitInfo == null || !TProxyService.TProxyIsRunning()) {
-                failConnection("Connection failed · exit IP could not be verified")
+            if (exitInfo == null) {
+                Log.e(TAG, "Startup stopped: Tor Project could not verify this exit")
+                failConnection("Connection failed · Tor exit verification failed")
+                return
+            }
+            if (!ensureTrafficBridgeRunning()) {
+                Log.e(TAG, "Startup stopped: Tor exit verified, but native TUN bridge is not running")
+                failConnection("Connection failed · traffic bridge stopped after Tor verification")
                 return
             }
             engineReady = true
@@ -354,6 +360,24 @@ class TorVpnService : VpnService() {
             fos.write(conf.toByteArray())
         }
         return file
+    }
+
+    /**
+     * The native bridge can report a successful start before its worker thread
+     * is fully running. Confirm it after Tor exit verification and retry cleanly.
+     */
+    private suspend fun ensureTrafficBridgeRunning(): Boolean {
+        repeat(3) { attempt ->
+            if (TProxyService.TProxyIsRunning()) return true
+            Log.w(TAG, "Native TUN bridge not running; restart attempt ${attempt + 1}/3")
+            stopHev()
+            delay(500)
+            if (startHev()) {
+                delay(750)
+                if (TProxyService.TProxyIsRunning()) return true
+            }
+        }
+        return TProxyService.TProxyIsRunning()
     }
 
     private fun startHev(): Boolean {
