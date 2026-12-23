@@ -1,23 +1,39 @@
 package com.findupto.bongavpn
 
-import androidx.activity.ComponentActivity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
+import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var connect: Button
+    private lateinit var countryPicker: Spinner
     private var connecting = false
+
+    private val countries = listOf(
+        "Auto · Best available route" to "AUTO",
+        "United States" to "US", "United Kingdom" to "GB",
+        "Germany" to "DE", "Netherlands" to "NL", "France" to "FR",
+        "Switzerland" to "CH", "Sweden" to "SE", "Canada" to "CA",
+        "Singapore" to "SG", "Japan" to "JP", "Australia" to "AU"
+    )
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -34,44 +50,110 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("vpn_state", MODE_PRIVATE)
+        val bg = Color.rgb(8, 16, 31)
+        val white = Color.WHITE
+        val muted = Color.rgb(157, 174, 198)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(34), dp(24), dp(26))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(13, 31, 55), bg)
+            )
+        }
+        val brand = TextView(this).apply {
+            text = "◈"
+            textSize = 54f
             gravity = Gravity.CENTER
-            setPadding(dp(28), dp(30), dp(28), dp(30))
-            setBackgroundColor(0xFF101820.toInt())
+            setTextColor(Color.rgb(61, 220, 190))
         }
         val title = TextView(this).apply {
-            text = "BONGA VPN"
+            text = "BONGA"
             textSize = 30f
-            setTextColor(0xFFFFFFFF.toInt())
+            letterSpacing = .18f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(white)
             gravity = Gravity.CENTER
+        }
+        val subtitle = TextView(this).apply {
+            text = "PRIVATE CONNECTION"
+            textSize = 11f
+            letterSpacing = .22f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+            background = rounded(Color.rgb(20, 37, 60), dp(20))
+        }
+        val statusLabel = TextView(this).apply {
+            text = "CONNECTION STATUS"
+            textSize = 11f
+            letterSpacing = .12f
+            setTextColor(muted)
         }
         status = TextView(this).apply {
-            textSize = 16f
-            setTextColor(0xFFB8C7D9.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, dp(24), 0, dp(24))
+            text = "Disconnected"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(white)
+            setPadding(0, dp(9), 0, dp(22))
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val countryLabel = TextView(this).apply {
+            text = "EXIT COUNTRY"
+            textSize = 11f
+            letterSpacing = .12f
+            setTextColor(muted)
+        }
+        countryPicker = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                countries.map { it.first }
+            )
+            val saved = prefs.getString("exit_country", "AUTO") ?: "AUTO"
+            setSelection(countries.indexOfFirst { it.second == saved }.coerceAtLeast(0))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    prefs.edit().putString("exit_country", countries[position].second).apply()
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
         }
         connect = Button(this).apply {
-            text = "CONNECT"
+            text = "CONNECT SECURELY"
             isAllCaps = false
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(5, 25, 35))
+            background = rounded(Color.rgb(61, 220, 190), dp(14))
+            setPadding(0, dp(14), 0, dp(14))
             setOnClickListener { toggleVpn() }
         }
         val note = TextView(this).apply {
-            text = "Standalone Tor-powered VPN. TCP traffic is routed through Tor. UDP-based apps may not work. If Tor cannot connect, Bonga keeps traffic blocked inside the VPN tunnel and retries; it never falls back to an unprotected connection."
-            textSize = 13f
-            setTextColor(0xFF9AABBD.toInt())
+            text = "Auto lets Tor select its route. Country choices request that exit country when available; availability and speed depend on volunteer relays. TCP is supported; many UDP-only apps and games may not work."
+            textSize = 12f
+            setTextColor(muted)
             gravity = Gravity.CENTER
-            setPadding(0, dp(24), 0, 0)
+            setPadding(dp(8), dp(20), dp(8), 0)
         }
+        panel.addView(statusLabel)
+        panel.addView(status)
+        panel.addView(countryLabel)
+        panel.addView(countryPicker, LinearLayout.LayoutParams(-1, dp(54)))
+        root.addView(brand)
         root.addView(title)
-        root.addView(status)
-        root.addView(connect, LinearLayout.LayoutParams(-1, -2))
+        root.addView(subtitle)
+        root.addView(panel, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(34); bottomMargin = dp(20)
+        })
+        root.addView(connect, LinearLayout.LayoutParams(-1, dp(58)))
         root.addView(note)
         setContentView(root)
-        val saved = getSharedPreferences("vpn_state", MODE_PRIVATE)
-            .getString("status", "Disconnected") ?: "Disconnected"
-        showStatus(saved)
+        showStatus(prefs.getString("status", "Disconnected") ?: "Disconnected")
     }
 
     override fun onStart() {
@@ -98,17 +180,19 @@ class MainActivity : ComponentActivity() {
 
     private fun startVpn() {
         connecting = true
-        showStatus("Connecting to Tor…")
-        startForegroundService(
-            Intent(this, TorVpnService::class.java).setAction(TorVpnService.ACTION_CONNECT)
-        )
+        showStatus("Starting secure tunnel…")
+        startForegroundService(Intent(this, TorVpnService::class.java).setAction(TorVpnService.ACTION_CONNECT))
     }
 
     private fun showStatus(value: String) {
         if (!::status.isInitialized) return
         status.text = value
-        connecting = value !in listOf("Disconnected", "VPN permission was not granted")
-        connect.text = if (connecting) "DISCONNECT" else "CONNECT"
+        connecting = value !in listOf("Disconnected", "VPN permission was not granted", "Connection failed")
+        connect.text = if (connecting) "DISCONNECT" else "CONNECT SECURELY"
+    }
+
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color); cornerRadius = radius.toFloat()
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
