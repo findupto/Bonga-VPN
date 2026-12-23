@@ -34,11 +34,11 @@ class TorManager(private val context: Context) {
         return path.absolutePath
     }
 
-    private fun writeTorrc(snowflakePort: Int? = null): File {
+    private fun writeTorrc(snowflakePort: Int? = null, forceAuto: Boolean = false): File {
         val dataDir = File(context.filesDir, "tor-data").apply { mkdirs() }
         val selected = context.getSharedPreferences("vpn_state", Context.MODE_PRIVATE)
             .getString("exit_country", "AUTO") ?: "AUTO"
-        val country = selected.uppercase().takeIf { it.matches(Regex("[A-Z]{2}")) && it != "AUTO" }
+        val country = selected.uppercase().takeIf { !forceAuto && it.matches(Regex("[A-Z]{2}")) && it != "AUTO" }
         val countryRules = if (country == null) "" else
             "ExitNodes {$country}\nStrictNodes 1\n"
         val transportRules = if (snowflakePort == null) "" else """
@@ -66,13 +66,21 @@ class TorManager(private val context: Context) {
     suspend fun start(onProgress: (String) -> Unit = {}): Boolean {
         if (isRunning) return true
 
-        onProgress("Attempt 1/2 · testing direct Tor route")
+        val selected = context.getSharedPreferences("vpn_state", Context.MODE_PRIVATE)
+            .getString("exit_country", "AUTO") ?: "AUTO"
+        onProgress("Step 1/4 · testing direct Tor route")
         if (startAttempt(writeTorrc(), DIRECT_TIMEOUT_MS, onProgress)) {
             activeTransport = "Direct Tor"
             return true
         }
-
-        onProgress("Attempt 1 failed · starting built-in Snowflake (2/2)")
+        if (selected != "AUTO") {
+            onProgress("Selected exit unavailable · retrying automatic country selection")
+            if (startAttempt(writeTorrc(forceAuto = true), DIRECT_TIMEOUT_MS, onProgress)) {
+                activeTransport = "Direct Tor · automatic exit"
+                return true
+            }
+        }
+        onProgress("Direct route unavailable · starting built-in Snowflake")
         val port = try {
             snowflake.start()
         } catch (error: Exception) {
@@ -81,11 +89,12 @@ class TorManager(private val context: Context) {
             return false
         }
 
-        val connected = startAttempt(
-            writeTorrc(port),
-            SNOWFLAKE_TIMEOUT_MS,
-            onProgress
-        )
+        onProgress("Step 2/4 · testing built-in Snowflake bridge")
+        var connected = startAttempt(writeTorrc(port), SNOWFLAKE_TIMEOUT_MS, onProgress)
+        if (!connected && selected != "AUTO") {
+            onProgress("Snowflake selected exit unavailable · retrying automatic country selection")
+            connected = startAttempt(writeTorrc(port, forceAuto = true), SNOWFLAKE_TIMEOUT_MS, onProgress)
+        }
         if (connected) {
             activeTransport = "Snowflake"
             return true
