@@ -14,7 +14,8 @@ class TorManager(private val context: Context) {
         private const val TAG = "TorManager"
         const val SOCKS_PORT = 9050
         const val DNS_PORT = 5400
-        private const val SNOWFLAKE_TIMEOUT_MS = 120_000L
+        private const val DIRECT_TIMEOUT_MS = 25_000L
+        private const val SNOWFLAKE_TIMEOUT_MS = 45_000L
         private const val SNOWFLAKE_BRIDGE = "192.0.2.3:1 2B280B23E1107BB62ABFC40DDCC8824814F80A72"
         private const val SNOWFLAKE_BROKER = "https://1098762253.rsc.cdn77.org"
         private const val SNOWFLAKE_FRONT = "www.phpmyadmin.net,cdn.zk.mk"
@@ -62,21 +63,21 @@ class TorManager(private val context: Context) {
         return torrc
     }
 
-    suspend fun start(timeoutMs: Long = 75_000, onProgress: (String) -> Unit = {}): Boolean {
+    suspend fun start(onProgress: (String) -> Unit = {}): Boolean {
         if (isRunning) return true
 
-        onProgress("Trying direct Tor route…")
-        if (startAttempt(writeTorrc(), timeoutMs, onProgress)) {
+        onProgress("Attempt 1/2 · testing direct Tor route")
+        if (startAttempt(writeTorrc(), DIRECT_TIMEOUT_MS, onProgress)) {
             activeTransport = "Direct Tor"
             return true
         }
 
-        onProgress("Direct route unavailable · starting Snowflake…")
+        onProgress("Attempt 1 failed · starting built-in Snowflake (2/2)")
         val port = try {
             snowflake.start()
         } catch (error: Exception) {
             Log.e(TAG, "Could not start Snowflake", error)
-            onProgress("Snowflake could not start")
+            onProgress("Attempt 2 failed · Snowflake could not start")
             return false
         }
 
@@ -91,7 +92,7 @@ class TorManager(private val context: Context) {
         }
 
         snowflake.stop()
-        onProgress("Tor routes unavailable")
+        onProgress("Both routes failed · check your network and try again")
         return false
     }
 
