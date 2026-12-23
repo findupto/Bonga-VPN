@@ -23,6 +23,8 @@ class SnowflakeTransport(context: Context) {
         return port
     }
 
+    fun start(): Int = startTransport("snowflake")
+
     @Synchronized
     fun stop() {
         val current = controller ?: return
