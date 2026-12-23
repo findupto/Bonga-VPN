@@ -1,0 +1,5 @@
+# Third-party notices
+
+- **hev-socks5-tunnel** — MIT License. Source is fetched at build time from https://github.com/bashcore/tor-button at commit `7bc8248b32c716f5ca03272fb6ac83f528887739`. Upstream copyright and license files are retained in the build workspace.
+- **Tor Button Android integration reference** — MIT License. Bonga's Tor process and Android tunnel service are adapted from the above pinned commit. Copyright (c) 2026 Tor Button Contributors.
+- **tor-android** — Tor/Guardian Project native Tor client artifact. Consult the artifact's included license and upstream notices for redistribution terms.
