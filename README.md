@@ -15,7 +15,9 @@ Bonga is being converted into a standalone Android VPN. It embeds the Tor client
 
 The app displays Tor bootstrap progress, uses bounded startup attempts and stops with an explicit failure status when all available routes fail, and keeps the tunnel fail-closed during recovery. The country selector includes Auto plus selected exit countries (US, UK, Germany, Netherlands, France, Switzerland, Sweden, Canada, Singapore, Japan and Australia). A selected country is requested through Tor's ExitNodes rule; it is not guaranteed to have a working relay. Auto lets Tor select its own route. The app does not benchmark every country's live exit speed. AUTO delegates exit selection to Tor. If a requested country fails, Bonga now retries with Tor's automatic exit selection.
 
-The connection engine now tries a normal Tor route first and automatically falls back to the embedded Snowflake pluggable transport if direct Tor bootstrap fails. Snowflake is supplied by IPtProxy and runs inside the Bonga app; no second app is required. The fallback keeps the VPN interface active and fail-closed while the alternate route bootstraps. Startup progress is published to the app and notification, and initial failure stops the service rather than looping forever.\n\nObfs4 and WebTunnel are not yet enabled because they require valid bridge lines obtained from the Tor Project; Bonga does not hard-code stale/private bridge credentials. Automatic fastest-country measurement, automatic BridgeDB discovery, bridge pool rotation, and live country benchmarking are not implemented. Tor chooses circuits dynamically, and a selected exit country remains best-effort. Snowflake and the direct route still need testing on real Android networks, including networks that block Tor.
+The connection engine now tries a normal Tor route first and automatically falls back to the embedded Snowflake pluggable transport if direct Tor bootstrap fails. Snowflake is supplied by IPtProxy and runs inside the Bonga app; no second app is required. The fallback keeps the VPN interface active and fail-closed while the alternate route bootstraps. Startup progress is published to the app and notification, and initial failure stops the service rather than looping forever.
+
+Obfs4 and WebTunnel are not yet enabled because they require valid bridge lines obtained from the Tor Project; Bonga does not hard-code stale/private bridge credentials. Automatic fastest-country measurement, automatic BridgeDB discovery, bridge pool rotation, and live country benchmarking are not implemented. Tor chooses circuits dynamically, and a selected exit country remains best-effort. Snowflake and the direct route still need testing on real Android networks, including networks that block Tor.
 
 ## Native build
 
@@ -33,7 +35,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 Bonga does not operate its own exit servers. It uses the volunteer Tor network, so exit IP location and performance are best-effort. Tor is not a conventional high-speed VPN and does not protect UDP traffic in this configuration.
 
-For the strongest system-level leak protection, enable Android's **Always-on VPN** and **Block connections without VPN** options for Bonga VPN.
+The VPN builder routes both IPv4 and IPv6 default traffic through the TUN interface and points Android DNS at the tunnel's synthetic resolver. This configuration has not yet passed an independent DNS/IPv6 leak test on physical devices. For the strongest system-level leak protection, enable Android's **Always-on VPN** and **Block connections without VPN** options for Bonga VPN.
 
 ## Third-party components
 
