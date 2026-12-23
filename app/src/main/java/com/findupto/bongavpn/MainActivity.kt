@@ -29,6 +29,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var connect: Button
     private lateinit var countryPicker: Spinner
+    private lateinit var protocolPicker: Spinner
+    private var wireGuardConfigImported = false
     private lateinit var progress: ProgressBar
     private lateinit var bridgeInput: EditText
     private lateinit var publicServerList: LinearLayout
@@ -42,6 +44,20 @@ class MainActivity : ComponentActivity() {
         "Switzerland" to "CH", "Sweden" to "SE", "Canada" to "CA",
         "Singapore" to "SG", "Japan" to "JP", "Australia" to "AU"
     )
+
+    private val wireGuardFilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val config = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Could not read selected file")
+                WireGuardController.validateAndSave(this, config)
+                wireGuardConfigImported = true
+                showStatus("WireGuard profile imported securely · ready to connect")
+            } catch (error: Exception) {
+                showStatus("WireGuard import failed · ${error.message ?: "invalid profile"}")
+            }
+        }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -135,6 +151,30 @@ class MainActivity : ComponentActivity() {
             background = rounded(Color.rgb(12, 27, 46), dp(10))
             setText(prefs.getString("bridge_pool", prefs.getString("bridge_line", "")) ?: "")
         }
+        val protocolLabel = TextView(this).apply {
+            text = "VPN PROTOCOL"
+            textSize = 11f
+            letterSpacing = .12f
+            setTextColor(muted)
+        }
+        protocolPicker = Spinner(this).apply {
+            val options = listOf("Tor · Snowflake / obfs4 / WebTunnel", "WireGuard · import .conf", "OpenVPN · VPN Gate profile (engine pending)")
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, options).also {
+                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            setSelection(prefs.getInt("selected_protocol", 0).coerceIn(0, 2))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    prefs.edit().putInt("selected_protocol", position).apply()
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        }
+        val importWireGuard = Button(this).apply {
+            text = "IMPORT WIREGUARD CONFIG (.CONF)"
+            isAllCaps = false
+            setOnClickListener { wireGuardFilePicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) }
+        }
         val saveBridge = Button(this).apply {
             text = "SAVE BRIDGE POOL"
             isAllCaps = false
@@ -215,6 +255,9 @@ class MainActivity : ComponentActivity() {
         panel.addView(statusLabel)
         panel.addView(status)
         panel.addView(progress, LinearLayout.LayoutParams(-1, dp(5)).apply { bottomMargin = dp(22) })
+        panel.addView(protocolLabel)
+        panel.addView(protocolPicker, LinearLayout.LayoutParams(-1, dp(52)))
+        panel.addView(importWireGuard, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(bridgeLabel)
         panel.addView(bridgeInput, LinearLayout.LayoutParams(-1, dp(76)).apply { topMargin = dp(8) })
         panel.addView(saveBridge, LinearLayout.LayoutParams(-1, dp(46)))
@@ -321,17 +364,47 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleVpn() {
         if (connecting) {
-            startService(Intent(this, TorVpnService::class.java).setAction(TorVpnService.ACTION_DISCONNECT))
-            showStatus("Disconnecting…")
+            if (selectedProtocol() == 1) {
+                Thread {
+                    runCatching { WireGuardController.disconnect(this) }
+                    runOnUiThread { showStatus("Disconnected") }
+                }.start()
+            } else {
+                startService(Intent(this, TorVpnService::class.java).setAction(TorVpnService.ACTION_DISCONNECT))
+                showStatus("Disconnecting…")
         } else {
             val permission = VpnService.prepare(this)
             if (permission == null) startVpn() else permissionLauncher.launch(permission)
         }
     }
 
+    private fun selectedProtocol(): Int = if (::protocolPicker.isInitialized) protocolPicker.selectedItemPosition else 0
+
     private fun startVpn() {
         connecting = true
-        showStatus("Starting secure tunnel…")
+        if (selectedProtocol() == 1) {
+            if (!wireGuardConfigImported && !WireGuardController.hasSavedConfig(this)) {
+                connecting = false
+                showStatus("Import a valid WireGuard .conf profile first")
+                return
+            }
+            showStatus("Starting WireGuard tunnel…")
+            Thread {
+                try {
+                    WireGuardController.connect(this)
+                    runOnUiThread { showStatus("Connected · WireGuard") }
+                } catch (error: Exception) {
+                    runOnUiThread { showStatus("Connection failed · WireGuard · ${error.message ?: "engine error"}") }
+                }
+            }.start()
+            return
+        }
+        if (selectedProtocol() == 2) {
+            connecting = false
+            showStatus("OpenVPN profile directory is available, but the OpenVPN engine is not integrated yet")
+            return
+        }
+        showStatus("Starting secure Tor tunnel…")
         startForegroundService(Intent(this, TorVpnService::class.java).setAction(TorVpnService.ACTION_CONNECT))
     }
 
