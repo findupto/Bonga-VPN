@@ -34,18 +34,26 @@ class TorManager(private val context: Context) {
         return path.absolutePath
     }
 
-    private fun writeTorrc(snowflakePort: Int? = null, forceAuto: Boolean = false): File {
+    private fun writeTorrc(snowflakePort: Int? = null, forceAuto: Boolean = false, bridgeLine: String? = null, transportName: String? = null): File {
         val dataDir = File(context.filesDir, "tor-data").apply { mkdirs() }
         val selected = context.getSharedPreferences("vpn_state", Context.MODE_PRIVATE)
             .getString("exit_country", "AUTO") ?: "AUTO"
         val country = selected.uppercase().takeIf { !forceAuto && it.matches(Regex("[A-Z]{2}")) && it != "AUTO" }
         val countryRules = if (country == null) "" else
             "ExitNodes {$country}\nStrictNodes 1\n"
-        val transportRules = if (snowflakePort == null) "" else """
-            UseBridges 1
-            ClientTransportPlugin snowflake socks5 127.0.0.1:$snowflakePort
-            Bridge snowflake $SNOWFLAKE_BRIDGE url=$SNOWFLAKE_BROKER front=$SNOWFLAKE_FRONT ice=$SNOWFLAKE_ICE
-        """.trimIndent()
+        val transportRules = when {
+            bridgeLine != null && transportName != null && snowflakePort != null -> """
+                UseBridges 1
+                ClientTransportPlugin $transportName socks5 127.0.0.1:$snowflakePort
+                Bridge ${bridgeLine.removePrefix("Bridge ").trim()}
+            """.trimIndent()
+            snowflakePort != null -> """
+                UseBridges 1
+                ClientTransportPlugin snowflake socks5 127.0.0.1:$snowflakePort
+                Bridge snowflake $SNOWFLAKE_BRIDGE url=$SNOWFLAKE_BROKER front=$SNOWFLAKE_FRONT ice=$SNOWFLAKE_ICE
+            """.trimIndent()
+            else -> ""
+        }
         val torrc = File(context.filesDir, "torrc")
         torrc.writeText(
             """
@@ -68,6 +76,32 @@ class TorManager(private val context: Context) {
 
         val selected = context.getSharedPreferences("vpn_state", Context.MODE_PRIVATE)
             .getString("exit_country", "AUTO") ?: "AUTO"
+        val manualBridge = context.getSharedPreferences("vpn_state", Context.MODE_PRIVATE)
+            .getString("bridge_line", "")?.trim().orEmpty()
+        if (manualBridge.isNotBlank()) {
+            val bridgeType = manualBridge.removePrefix("Bridge ").trim().substringBefore(' ').lowercase()
+            if (bridgeType !in setOf("obfs4", "webtunnel")) {
+                onProgress("Saved bridge ignored · supported manual types are obfs4 and webtunnel")
+            } else {
+                onProgress("Starting your $bridgeType bridge")
+                try {
+                    val port = snowflake.startTransport(bridgeType)
+                    if (startAttempt(writeTorrc(port, bridgeLine = manualBridge, transportName = bridgeType), SNOWFLAKE_TIMEOUT_MS, onProgress)) {
+                        activeTransport = "Manual $bridgeType bridge"
+                        return true
+                    }
+                    if (selected != "AUTO" && startAttempt(writeTorrc(port, forceAuto = true, bridgeLine = manualBridge, transportName = bridgeType), SNOWFLAKE_TIMEOUT_MS, onProgress)) {
+                        activeTransport = "Manual $bridgeType bridge · automatic exit"
+                        return true
+                    }
+                } catch (error: Exception) {
+                    Log.e(TAG, "Manual bridge startup failed", error)
+                    onProgress("Manual bridge failed · trying available routes")
+                }
+                snowflake.stop()
+            }
+        }
+
         onProgress("Step 1/4 · testing direct Tor route")
         if (startAttempt(writeTorrc(), DIRECT_TIMEOUT_MS, onProgress)) {
             activeTransport = "Direct Tor"
