@@ -180,6 +180,9 @@ class TorVpnService : VpnService() {
                     restartTor()
                     continue
                 }
+                if (!hevStarted && torManager.isRunning && socksAlive()) {
+                    if (!startHev()) Log.e(TAG, "watchdog: TUN bridge restart failed")
+                }
                 if (!socksAlive()) {
                     val now = System.currentTimeMillis()
                     if (now - lastTorRestartMs > TOR_RESTART_COOLDOWN_MS) {
@@ -205,7 +208,7 @@ class TorVpnService : VpnService() {
 
     private fun establishTunnel(): Boolean {
         val builder = Builder()
-            .setSession("TorButton")
+            .setSession("Bonga VPN")
             .setMtu(TProxyService.TUNNEL_MTU)
             // Gateway virtuale della rete VPN: qui finisce tutto il traffico
             .addAddress(TProxyService.VIRTUAL_GATEWAY_IPV4, 32)
