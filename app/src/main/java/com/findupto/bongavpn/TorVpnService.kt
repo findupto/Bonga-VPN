@@ -68,6 +68,7 @@ class TorVpnService : VpnService() {
     private var scope: CoroutineScope? = null
     private var hevStarted = false
     private var lastTorRestartMs = 0L
+    private var engineReady = false
 
     override fun onCreate() {
         super.onCreate()
@@ -124,6 +125,7 @@ class TorVpnService : VpnService() {
                 if (torManager.isRunning && socksAlive()) {
                     Log.i(TAG, "Tor operativo")
                     if (!hevStarted && !startHev()) throw IllegalStateException("TUN bridge failed to start")
+                    engineReady = true
                     updateNotification("Connected · ${torManager.transportName}")
                     return
                 }
@@ -177,8 +179,11 @@ class TorVpnService : VpnService() {
                     continue
                 }
                 if (!torManager.isRunning) {
-                    Log.e(TAG, "watchdog: processo Tor morto, riavvio")
-                    restartTor()
+                    if (engineReady) {
+                        Log.e(TAG, "watchdog: Tor process died after connection, restarting")
+                        restartTor()
+                    }
+                    // During first bootstrap, startTorUntilWorking owns retries.
                     continue
                 }
                 if (!hevStarted && torManager.isRunning && socksAlive()) {
@@ -202,6 +207,7 @@ class TorVpnService : VpnService() {
     /** Riavvio del solo processo Tor, dentro il tunnel esistente. */
     private suspend fun restartTor() {
         lastTorRestartMs = System.currentTimeMillis()
+        engineReady = false
         updateNotification(getString(R.string.notif_retrying))
         torManager.stop()
         startTorUntilWorking()
@@ -298,6 +304,7 @@ class TorVpnService : VpnService() {
     }
 
     private fun disconnect() {
+        engineReady = false
         scope?.coroutineContext?.cancelChildren()
         scope = null
         stopHev()
