@@ -199,7 +199,8 @@ class TorVpnService : VpnService() {
                 if (hevStarted && !TProxyService.TProxyIsRunning()) {
                     Log.e(TAG, "watchdog: native TUN bridge stopped, restarting")
                     hevStarted = false
-                }\n                if (!hevStarted && torManager.isRunning && socksAlive()) {
+                }
+                if (!hevStarted && torManager.isRunning && socksAlive()) {
                     if (!startHev()) Log.e(TAG, "watchdog: TUN bridge restart failed")
                 }
                 if (!socksAlive()) {
