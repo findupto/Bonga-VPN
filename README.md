@@ -11,11 +11,11 @@ Bonga is being converted into a standalone Android VPN. It embeds the Tor client
 - A watchdog checks the Tor process, SOCKS5 health and TUN bridge, then restarts failed components without dropping the VPN interface.
 - TCP is routed through Tor. UDP is intentionally dropped; UDP-dependent apps may not work.
 
-## Automatic recovery and alternatives
+## Automatic recovery, countries and alternatives
 
-The current baseline automatically retries Tor bootstrap after a 120-second timeout, restarts unhealthy Tor/SOCKS components, and keeps the tunnel fail-closed during recovery.
+The app displays Tor bootstrap progress, retries failed bootstrap after a 75-second attempt with a 5-second retry pause, and keeps the tunnel fail-closed during recovery. The country selector includes Auto plus selected exit countries (US, UK, Germany, Netherlands, France, Switzerland, Sweden, Canada, Singapore, Japan and Australia). A selected country is requested through Tor's ExitNodes rule; it is not guaranteed to have a working relay. Auto lets Tor select its own route. The app does not yet measure every country's live exit speed or promise the mathematically fastest country.
 
-**Automatic switching among different censorship-circumvention transports is not yet implemented.** The next engine milestone is to integrate and test direct Tor, obfs4, WebTunnel and Snowflake bridge paths with per-method timeouts, health checks, remembered working paths and bounded retry/backoff. A method will only be shown as available after its bridge configuration is actually wired and tested; the app will never pretend that a UI option is a working transport.
+**Automatic switching among different censorship-circumvention transports is not yet implemented.** The next engine milestone is to integrate and test obfs4, WebTunnel and Snowflake bridge paths with per-method timeouts, health checks, remembered working paths and bounded retry/backoff. A method will only be shown as available after its bridge configuration is actually wired and tested; the app will never pretend that a UI option is a working transport.
 
 ## Native build
 
