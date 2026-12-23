@@ -5,3 +5,5 @@
 - **tor-android** — Tor/Guardian Project native Tor client artifact. Consult the artifact's included license and upstream notices for redistribution terms.
 
 - **IPtProxy 5.5.1** — MIT-licensed Android library bundling Tor pluggable transports, used here for the embedded Snowflake client. Source: https://github.com/tladesignz/IPtProxy; artifact: `com.netzarchitekten:IPtProxy:5.5.1`.
+
+- **WireGuard Android tunnel library 1.0.20260102** — Apache-2.0; official embeddable Android userspace tunnel engine from the WireGuard Project. Maven artifact: `com.wireguard.android:tunnel:1.0.20260102`.
