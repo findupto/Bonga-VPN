@@ -4,47 +4,32 @@ import android.content.Context
 import IPtProxy.Controller
 import java.io.File
 
-/**
- * Owns the embedded Snowflake pluggable transport.
- * Tor connects to its local SOCKS listener; Snowflake then reaches volunteer proxies.
- */
+/** Owns the embedded Tor pluggable transports used by Bonga. */
 class SnowflakeTransport(context: Context) {
-    private val stateDir = File(context.noBackupFilesDir, "snowflake-state").apply {
-        mkdirs()
-    }
+    private val stateDir = File(context.noBackupFilesDir, "pt-state").apply { mkdirs() }
     private var controller: Controller? = null
+    private val running = mutableSetOf<String>()
 
     @Synchronized
-    fun start(): Int {
-        controller?.let { existing ->
-            val port = existing.port("snowflake").toInt()
-            if (port > 0) return port
+    fun startTransport(name: String, args: String = ""): Int {
+        val instance = controller ?: Controller(stateDir.absolutePath, true, false, "WARN", null)
+            .also { controller = it }
+        if (name !in running) {
+            instance.start(name, args)
+            running.add(name)
         }
-
-        val instance = Controller(
-            stateDir.absolutePath,
-            true,
-            false,
-            "WARN",
-            null
-        )
-
-        try {
-            instance.start("snowflake", "")
-            val port = instance.port("snowflake").toInt()
-            check(port in 1..65535) { "Snowflake did not open its local SOCKS listener" }
-            controller = instance
-            return port
-        } catch (error: Exception) {
-            try { instance.stop("snowflake") } catch (_: Exception) {}
-            throw error
-        }
+        val port = instance.port(name).toInt()
+        check(port in 1..65535) { "$name did not open its local SOCKS listener" }
+        return port
     }
 
     @Synchronized
     fun stop() {
         val current = controller ?: return
-        try { current.stop("snowflake") } catch (_: Exception) {}
+        running.toList().forEach { name ->
+            try { current.stop(name) } catch (_: Exception) {}
+        }
+        running.clear()
         controller = null
     }
 }
