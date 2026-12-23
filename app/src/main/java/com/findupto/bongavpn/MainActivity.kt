@@ -119,10 +119,24 @@ class MainActivity : ComponentActivity() {
             setTextColor(muted)
         }
         countryPicker = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                countries.map { it.first }
-            )
+            adapter = object : ArrayAdapter<String>(
+                this@MainActivity, android.R.layout.simple_spinner_item, countries.map { it.first }
+            ) {
+                override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                    return (super.getView(position, convertView, parent) as TextView).apply {
+                        setTextColor(Color.WHITE)
+                        textSize = 15f
+                    }
+                }
+                override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                    return (super.getDropDownView(position, convertView, parent) as TextView).apply {
+                        setTextColor(Color.WHITE)
+                        setBackgroundColor(Color.rgb(20, 37, 60))
+                        textSize = 15f
+                        setPadding(dp(12), dp(12), dp(12), dp(12))
+                    }
+                }
+            }.apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
             val saved = prefs.getString("exit_country", "AUTO") ?: "AUTO"
             setSelection(countries.indexOfFirst { it.second == saved }.coerceAtLeast(0))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
