@@ -97,7 +97,8 @@ class MainActivity : ComponentActivity() {
         }
         status = TextView(this).apply {
             text = "Disconnected"
-            textSize = 19f
+            textSize = 17f
+            maxLines = 3
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(white)
             setPadding(0, dp(9), 0, dp(22))
@@ -134,7 +135,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { toggleVpn() }
         }
         val note = TextView(this).apply {
-            text = "Auto tries Tor directly, then switches to the built-in Snowflake route if needed. Country choices are best-effort. Connections use volunteer relays; TCP is supported, while UDP-only apps and games may not work."
+            text = "Bonga only reports Connected after verifying a Tor exit IP. The status shows the detected exit country and IP. TCP is supported; UDP-only apps and games may not work."
             textSize = 12f
             setTextColor(muted)
             gravity = Gravity.CENTER
