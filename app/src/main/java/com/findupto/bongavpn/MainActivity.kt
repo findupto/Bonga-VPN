@@ -2,140 +2,179 @@ package com.findupto.bongavpn
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
 
 class MainActivity : Activity() {
     private val orbotPackage = "org.torproject.android"
-    private val countries = listOf(
-        "Automatic (Tor chooses)",
-        "United States",
-        "Germany",
-        "United Kingdom",
-        "France",
-        "Netherlands",
-        "Switzerland",
-        "Sweden",
-        "Canada",
-        "Japan",
-        "Singapore"
-    )
+    private lateinit var root: LinearLayout
+    private lateinit var status: TextView
+    private lateinit var countryList: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         render()
+        loadExitCountries()
     }
 
     private fun render() {
         val scroll = ScrollView(this)
-        val root = LinearLayout(this).apply {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(28), dp(24), dp(28))
+            setPadding(dp(22), dp(26), dp(22), dp(28))
             setBackgroundColor(0xFF101820.toInt())
         }
-
-        val title = text("BONGA VPN", 30f, 0xFFFFFFFF.toInt(), true)
-        root.addView(title)
-        root.addView(text("Free international routing • Android", 14f, 0xFFB8C7D9.toInt()))
-        root.addView(space(28))
-
-        val status = text("No VPN tunnel is running from Bonga VPN.", 16f, 0xFFFFFFFF.toInt(), true)
+        root.addView(text("BONGA VPN", 30f, 0xFFFFFFFF.toInt(), true))
+        root.addView(text("Choose a Tor exit country", 15f, 0xFFB8C7D9.toInt()))
+        root.addView(space(20))
+        status = text("Loading available exit countries…", 14f, 0xFFFFFFFF.toInt(), true)
         root.addView(status)
         root.addView(space(12))
-        root.addView(text(
-            "Bonga VPN uses Orbot as its free Tor-powered routing engine. " +
-                "Orbot creates the Android VPN tunnel; this app does not run its own VPN servers.",
-            14f, 0xFFB8C7D9.toInt()
-        ))
-        root.addView(space(24))
-
-        root.addView(text("Preferred exit location", 17f, 0xFFFFFFFF.toInt(), true))
-        root.addView(space(8))
-        val spinner = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_spinner_dropdown_item,
-                countries
-            )
-        }
-        root.addView(spinner)
-        root.addView(space(8))
-        root.addView(text(
-            "This is a reminder for your Orbot selection. Bonga cannot remotely set Orbot's exit country. " +
-                "Choose the same location manually inside Orbot. Some countries may have no usable exit relays.",
-            12f, 0xFFB8C7D9.toInt()
-        ))
-        root.addView(space(24))
-
-        val open = Button(this).apply {
-            text = "OPEN ORBOT"
+        root.addView(Button(this).apply {
+            text = "Automatic / best available"
             isAllCaps = false
-            setOnClickListener { openOrbot() }
-        }
-        root.addView(open, matchWidth())
-
-        val install = Button(this).apply {
+            setOnClickListener { selectExitCountry(null, "Automatic") }
+        }, matchWidth())
+        root.addView(space(12))
+        root.addView(text("AVAILABLE EXIT COUNTRIES", 13f, 0xFF8FA5BC.toInt(), true))
+        root.addView(space(6))
+        countryList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(countryList)
+        root.addView(space(18))
+        root.addView(Button(this).apply {
             text = "GET ORBOT"
             isAllCaps = false
-            setOnClickListener {
-                openUrl("https://orbot.app/")
-            }
-        }
-        root.addView(install, matchWidth())
-
-        root.addView(space(18))
-        root.addView(text("How to connect", 18f, 0xFFFFFFFF.toInt(), true))
-        root.addView(space(8))
+            setOnClickListener { openUrl("https://orbot.app/") }
+        }, matchWidth())
+        root.addView(space(16))
         root.addView(text(
-            "1. Install Orbot from the official Tor Project website.\n" +
-                "2. Tap OPEN ORBOT above.\n" +
-                "3. In Orbot, choose an available exit location.\n" +
-                "4. Enable Orbot VPN mode and press Start.\n" +
-                "5. Approve Android's VPN permission prompt.\n" +
-                "6. Check your public IP in a browser.",
-            14f, 0xFFE0E8F0.toInt()
-        ))
-        root.addView(space(24))
-        root.addView(text(
-            "Privacy note: Tor is not a conventional VPN. It can be slower, exit locations are best-effort, " +
-                "and logging into personal accounts can still identify you. Bonga VPN does not collect browsing data.",
+            "Countries are ranked by the number of currently listed Tor exit relays, not measured speed. " +
+                "Tor does not publish reliable per-country live speed tests. After you select a country, " +
+                "Bonga applies that exit preference in Orbot and opens Orbot so you can start/approve its VPN connection. " +
+                "A country may fail if its relays are unavailable.",
             12f, 0xFFB8C7D9.toInt()
         ))
-        root.addView(space(16))
-        root.addView(text("Bonga VPN • Open-source starter • v0.1.0", 11f, 0xFF8193A8.toInt()))
-
+        root.addView(space(12))
+        root.addView(text(
+            "Bonga uses the free Tor network through Orbot. It does not operate private VPN servers. " +
+                "Tor can be slower than a conventional VPN.",
+            12f, 0xFF8193A8.toInt()
+        ))
         scroll.addView(root)
         setContentView(scroll)
+    }
+
+    private fun loadExitCountries() {
+        Thread {
+            try {
+                val connection = URL("https://onionoo.torproject.org/summary?flag=Exit")
+                    .openConnection() as HttpURLConnection
+                connection.connectTimeout = 12000
+                connection.readTimeout = 15000
+                connection.setRequestProperty("User-Agent", "BongaVPN/0.2")
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+                val relays = JSONObject(body).optJSONArray("relays")
+                val counts = mutableMapOf<String, Int>()
+                if (relays != null) {
+                    for (i in 0 until relays.length()) {
+                        val code = relays.optJSONObject(i)?.optString("cc", "")?.lowercase(Locale.ROOT).orEmpty()
+                        if (code.matches(Regex("[a-z]{2}"))) counts[code] = (counts[code] ?: 0) + 1
+                    }
+                }
+                val countries = counts.entries.sortedByDescending { it.value }.map { entry ->
+                    ExitCountry(
+                        entry.key,
+                        Locale("", entry.key.uppercase(Locale.ROOT)).getDisplayCountry(Locale.getDefault()),
+                        entry.value
+                    )
+                }
+                runOnUiThread { showCountries(countries) }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    status.text = "Could not load live Tor relay data. Try again later or use Automatic."
+                    addRetryButton()
+                }
+            }
+        }.start()
+    }
+
+    private fun showCountries(countries: List<ExitCountry>) {
+        countryList.removeAllViews()
+        status.text = "${countries.size} countries with listed Tor exit relays • most relays first"
+        if (countries.isEmpty()) {
+            status.text = "No exit relay data returned. Try Automatic."
+            return
+        }
+        countries.forEach { country ->
+            countryList.addView(Button(this).apply {
+                text = "${country.name}  •  ${country.relays} exit relays"
+                isAllCaps = false
+                setOnClickListener { selectExitCountry(country.code, country.name) }
+            }, matchWidth())
+        }
+    }
+
+    private fun addRetryButton() {
+        countryList.addView(Button(this).apply {
+            text = "RETRY"
+            isAllCaps = false
+            setOnClickListener {
+                status.text = "Loading available exit countries…"
+                loadExitCountries()
+            }
+        }, matchWidth())
+    }
+
+    private fun selectExitCountry(code: String?, name: String) {
+        if (packageManager.getLaunchIntentForPackage(orbotPackage) == null) {
+            Toast.makeText(this, "Install Orbot first. Opening the official website.", Toast.LENGTH_LONG).show()
+            openUrl("https://orbot.app/")
+            return
+        }
+        try {
+            val setExit = Intent("setexit").apply {
+                component = ComponentName(orbotPackage, "org.torproject.android.service.OrbotService")
+                putExtra("exit", if (code == null) "" else "{$code}")
+            }
+            startService(setExit)
+            Toast.makeText(this, "$name selected. Start Orbot to connect.", Toast.LENGTH_LONG).show()
+            openOrbot()
+        } catch (_: Exception) {
+            Toast.makeText(
+                this,
+                "Could not apply the country automatically. Select $name in Orbot's Exit Nodes settings.",
+                Toast.LENGTH_LONG
+            ).show()
+            openOrbot()
+        }
     }
 
     private fun openOrbot() {
         val launchIntent = packageManager.getLaunchIntentForPackage(orbotPackage)
         if (launchIntent != null) {
-            try {
-                startActivity(launchIntent)
-            } catch (_: ActivityNotFoundException) {
+            try { startActivity(launchIntent) }
+            catch (_: ActivityNotFoundException) {
                 Toast.makeText(this, "Could not open Orbot.", Toast.LENGTH_LONG).show()
             }
-        } else {
-            Toast.makeText(this, "Orbot is not installed. Opening the official website.", Toast.LENGTH_LONG).show()
-            openUrl("https://orbot.app/")
-        }
+        } else openUrl("https://orbot.app/")
     }
 
     private fun openUrl(url: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        } catch (_: ActivityNotFoundException) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        catch (_: ActivityNotFoundException) {
             Toast.makeText(this, "No browser found.", Toast.LENGTH_LONG).show()
         }
     }
@@ -156,8 +195,8 @@ class MainActivity : Activity() {
     private fun matchWidth() = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
         LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { bottomMargin = dp(8) }
+    ).apply { bottomMargin = dp(7) }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private data class ExitCountry(val code: String, val name: String, val relays: Int)
 }
