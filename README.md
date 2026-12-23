@@ -1,52 +1,40 @@
 # Bonga VPN
 
-Bonga VPN is an Android companion app for free, serverless international traffic routing through the Tor network.
+Bonga is being converted into a standalone Android VPN. It embeds the Tor client and a native TUN-to-SOCKS5 bridge inside the Bonga APK; **Orbot is not required**.
 
-## Important architecture note
+## Current implementation
 
-This first release is a lightweight Android client that helps users install and open **Orbot** (the Tor Project's Android app). Orbot provides the actual Android VPN tunnel and Tor exit routing. Bonga VPN does **not** operate VPN servers, does not create WireGuard endpoints, and cannot guarantee a requested exit country. Tor exit availability is best-effort and performance may be slower than a conventional VPN.
+- Android `VpnService` full-device tunnel with IPv4 and IPv6 default routes.
+- Embedded Tor client from Guardian Project's `tor-android` artifact.
+- Embedded `hev-socks5-tunnel` native bridge, built from its MIT-licensed source.
+- Tunnel is established before Tor starts. Until Tor is ready, traffic is blocked inside the tunnel (fail-closed).
+- A watchdog checks the Tor process, SOCKS5 health and TUN bridge, then restarts failed components without dropping the VPN interface.
+- TCP is routed through Tor. UDP is intentionally dropped; UDP-dependent apps may not work.
 
-Orbot must be installed separately. Bonga VPN does not silently control Orbot or bypass Android's VPN consent screen. Users select the exit location and start VPN mode inside Orbot.
+## Automatic recovery and alternatives
 
-## Build
+The current baseline automatically retries Tor bootstrap after a 120-second timeout, restarts unhealthy Tor/SOCKS components, and keeps the tunnel fail-closed during recovery.
 
-Open this repository in AndroidIDE, or build with Gradle 8.9 and JDK 17:
+**Automatic switching among different censorship-circumvention transports is not yet implemented.** The next engine milestone is to integrate and test direct Tor, obfs4, WebTunnel and Snowflake bridge paths with per-method timeouts, health checks, remembered working paths and bounded retry/backoff. A method will only be shown as available after its bridge configuration is actually wired and tested; the app will never pretend that a UI option is a working transport.
+
+## Native build
+
+GitHub Actions checks out the pinned MIT-licensed Tor Button reference source at commit `7bc8248b32c716f5ca03272fb6ac83f528887739` and copies its vendored `hev-socks5-tunnel` sources into the build workspace.
+
+Requirements: JDK 17, Gradle 8.9, Android SDK 35 and NDK 28.2.13676358.
 
 ```bash
-gradle assembleDebug
+gradle --no-daemon assembleDebug
 ```
 
-APK output:
+APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-```
-app/build/outputs/apk/debug/app-debug.apk
-```
+## Privacy and safety
 
-A GitHub Actions workflow builds the debug APK on pushes and pull requests to `main`.
+Bonga does not operate its own exit servers. It uses the volunteer Tor network, so exit IP location and performance are best-effort. Tor is not a conventional high-speed VPN and does not protect UDP traffic in this configuration.
 
-## Install and use
+For the strongest system-level leak protection, enable Android's **Always-on VPN** and **Block connections without VPN** options for Bonga VPN.
 
-1. Install Bonga VPN.
-2. Install Orbot from the official Tor Project website: https://orbot.app/
-3. Open Bonga VPN and tap **Open Orbot**.
-4. In Orbot, choose an available exit location and enable VPN mode.
-5. Start Orbot and approve Android's VPN permission prompt.
-6. Verify the exit IP using a reputable IP-checking website.
+## Third-party components
 
-## Privacy
-
-Bonga VPN does not collect accounts, browsing history, or traffic contents. The app only opens the Orbot app or its official website. Orbot and the Tor network have their own privacy properties and limitations. Do not treat Tor as a guarantee of anonymity.
-
-## Roadmap
-
-- [x] Android starter application
-- [x] Orbot companion launch flow
-- [x] Country-selection guidance
-- [x] Automated debug APK build
-- [ ] Device testing on multiple Android versions
-- [ ] Evaluate a supported, documented integration for in-app Tor controls
-- [ ] Release signing and reproducible release builds
-
-## License
-
-The Bonga VPN starter application is provided under the MIT License. Orbot and Tor are separate projects with their own licenses.
+See `THIRD_PARTY_NOTICES.md` for pinned source details and upstream licenses.
