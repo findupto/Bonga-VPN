@@ -39,9 +39,9 @@ class PublicVpnDirectoryTest {
     }
 
     @Test
-    fun keepsUpToOneThousandUniquePublicRelays() {
+    fun keepsUpToFiveThousandUniquePublicRelays() {
         val header = "#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\n"
-        val rows = (1..1_005).joinToString("\n") { index ->
+        val rows = (1..5_005).joinToString("\n") { index ->
             val ip = "10.${index / 65_536}.${(index / 256) % 256}.${index % 256}"
             row("relay-$index", ip, "20", "YWJj")
         }
