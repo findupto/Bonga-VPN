@@ -1,7 +1,10 @@
 package com.findupto.bongavpn
 
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Base64
 
 data class PublicVpnServer(
     val hostName: String,
@@ -20,6 +23,9 @@ data class PublicVpnServer(
 /** Reads the public volunteer relay directory published by VPN Gate. */
 object PublicVpnDirectory {
     private const val API = "https://www.vpngate.net/api/iphone/"
+    internal const val MAX_SERVERS = 1_000
+    internal const val MAX_RESPONSE_BYTES = 12 * 1024 * 1024
+    private const val READ_BUFFER_BYTES = 8 * 1024
 
     fun fetch(): List<PublicVpnServer> {
         val connection = (URL(API).openConnection() as HttpURLConnection).apply {
@@ -29,16 +35,36 @@ object PublicVpnDirectory {
             setRequestProperty("User-Agent", "BongaVPN/0.9.2 Android")
         }
         try {
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val declaredLength = connection.contentLengthLong
+            require(declaredLength <= MAX_RESPONSE_BYTES) { "VPN Gate response is too large" }
+            val bytes = connection.inputStream.use { readLimited(it, MAX_RESPONSE_BYTES) }
+            val body = bytes.toString(Charsets.UTF_8)
             return parseResponse(body)
         } finally {
             connection.disconnect()
         }
     }
 
+    internal fun readLimited(input: InputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(READ_BUFFER_BYTES)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= limit) { "VPN Gate response is too large" }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
     /** Pure parser so directory input validation can be regression-tested without network access. */
     internal fun parseResponse(body: String): List<PublicVpnServer> {
-        val lines = body.lineSequence().filter { it.isNotBlank() }.toList()
+        require(body.toByteArray(Charsets.UTF_8).size <= MAX_RESPONSE_BYTES) {
+            "VPN Gate response is too large"
+        }
+        val lines = body.lineSequence().filter { it.isNotBlank() }.take(MAX_SERVERS + 100).toList()
         val headerIndex = lines.indexOfFirst { it.trimStart().startsWith("#HostName,") }
         if (headerIndex < 0) error("VPN Gate returned an unknown server-list format")
         return lines.drop(headerIndex + 1).mapNotNull { line ->
@@ -51,6 +77,9 @@ object PublicVpnDirectory {
                     val config = c[14].trim()
                     if (config.length > 250_000 || config.any { it.isWhitespace() }) return@runCatching null
                     if (config.isBlank()) return@runCatching null
+                    val decodedConfig = runCatching { Base64.getDecoder().decode(config) }.getOrNull()
+                        ?: return@runCatching null
+                    if (decodedConfig.isEmpty() || decodedConfig.size > 512 * 1024) return@runCatching null
                     PublicVpnServer(
                         hostName = c[0],
                         ip = ip,
@@ -65,7 +94,7 @@ object PublicVpnDirectory {
             }.distinctBy { it.ip }
                 .sortedWith(compareBy<PublicVpnServer> { if (it.pingMs > 0) it.pingMs else Int.MAX_VALUE }
                     .thenByDescending { it.speedBps })
-                .take(100)
+                .take(MAX_SERVERS)
     }
 
     private fun parseCsvLine(line: String): List<String> {
