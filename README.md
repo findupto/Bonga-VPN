@@ -34,6 +34,24 @@ Bonga can retrieve the live VPN Gate public relay directory over HTTPS, show the
 - **OpenVPN:** VPN Gate relay discovery and profile selection remain available, but Bonga's OpenVPN engine is not integrated yet. Selecting OpenVPN therefore reports that it is not connectable rather than pretending to establish a tunnel.
 - **Tor transports:** the existing embedded Tor path includes Snowflake plus custom obfs4 and WebTunnel bridge support. Bridge lines are credentials, not general-purpose VPN server IPs. Use the official Tor bridge distribution page to obtain current lines.
 
+## Feature status and known limitations
+
+| Feature | Status |
+|---|---|
+| Tor full-device tunnel (IPv4/IPv6) | Implemented; requires real-device/network validation |
+| Tor direct, Snowflake, custom obfs4/WebTunnel bridges | Implemented; bridge lines must be obtained from Tor |
+| Tor exit IP verification and best-effort country lookup | Implemented |
+| Tor watchdog and native bridge restart | Implemented; recovery behavior requires device testing |
+| WireGuard profile import, encrypted storage, connect/disconnect, profile removal | Implemented; requires provider-issued config and device testing |
+| VPN Gate public relay discovery and profile selection | Directory only; no OpenVPN connection engine |
+| OpenVPN connection | Not implemented |
+| Automatic fastest-server measurement | Not implemented; VPN Gate ping/speed are directory-reported values |
+| UDP traffic through Tor | Not supported; UDP-only apps may fail |
+| DNS/IPv6 leak certification | Not yet independently tested on physical devices |
+| Per-app split tunneling, ad blocking, tracker blocking, multi-hop, kill-switch settings UI | Not implemented; Android Always-on VPN / Block connections without VPN is the recommended OS-level kill switch |
+
+Selecting a VPN Gate relay now switches the protocol selector to OpenVPN and clearly reports that the profile is directory-only. It does not start Tor or claim an OpenVPN connection. The WireGuard profile can be removed from the app; its encrypted configuration is stored separately from ordinary preferences.
+
 ## Native build
 
 GitHub Actions checks out the pinned MIT-licensed Tor Button reference source at commit `7bc8248b32c716f5ca03272fb6ac83f528887739` and copies its vendored `hev-socks5-tunnel` sources into the build workspace.
