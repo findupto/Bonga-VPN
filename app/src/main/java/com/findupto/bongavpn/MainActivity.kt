@@ -36,6 +36,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var publicServerList: LinearLayout
     private lateinit var serverDirectoryStatus: TextView
     private var connecting = false
+    private var cachedPublicServers: List<PublicVpnServer> = emptyList()
+    private var sortBySpeed = false
+    private lateinit var serverSearch: EditText
 
     private val countries = listOf(
         "Auto · Tor selects exit (not speed-tested)" to "AUTO",
@@ -301,7 +304,7 @@ class MainActivity : ComponentActivity() {
             background = rounded(Color.rgb(20, 37, 60), dp(18))
         }
         val serverTitle = TextView(this).apply {
-            text = "VPN GATE PUBLIC RELAYS · OPENVPN PROFILES ONLY"
+            text = "FREE PUBLIC RELAYS · OPENVPN PROFILES"
             textSize = 12f
             letterSpacing = .08f
             typeface = Typeface.DEFAULT_BOLD
@@ -318,10 +321,46 @@ class MainActivity : ComponentActivity() {
             isAllCaps = false
             setOnClickListener { refreshPublicServers() }
         }
+        serverSearch = EditText(this).apply {
+            hint = "Search country or server IP"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(muted)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(Color.rgb(12, 27, 46), dp(10))
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderPublicServers() }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+        }
+        val sortServers = Button(this).apply {
+            text = "SORT: LOWEST REPORTED PING"
+            isAllCaps = false
+            setOnClickListener {
+                sortBySpeed = !sortBySpeed
+                text = if (sortBySpeed) "SORT: HIGHEST REPORTED SPEED" else "SORT: LOWEST REPORTED PING"
+                renderPublicServers()
+            }
+        }
+        val moreSources = Button(this).apply {
+            text = "MORE PUBLIC SERVER DIRECTORIES"
+            isAllCaps = false
+            setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ip8.com/vpngate/servers"))) }
+        }
+        val officialDirectory = Button(this).apply {
+            text = "OPEN OFFICIAL VPN GATE DIRECTORY"
+            isAllCaps = false
+            setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.vpngate.net/en/"))) }
+        }
         publicServerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         serverPanel.addView(serverTitle)
         serverPanel.addView(serverDirectoryStatus)
         serverPanel.addView(refreshServers)
+        serverPanel.addView(serverSearch, LinearLayout.LayoutParams(-1, dp(48)))
+        serverPanel.addView(sortServers)
+        serverPanel.addView(moreSources)
+        serverPanel.addView(officialDirectory)
         serverPanel.addView(publicServerList)
         root.addView(serverPanel, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(18)
@@ -341,44 +380,59 @@ class MainActivity : ComponentActivity() {
             try {
                 val servers = PublicVpnDirectory.fetch()
                 runOnUiThread {
-                    publicServerList.removeAllViews()
-                    if (servers.isEmpty()) {
-                        serverDirectoryStatus.text = "No servers returned. Try again later."
-                        return@runOnUiThread
-                    }
-                    serverDirectoryStatus.text = "${servers.size} public OpenVPN profiles · directory-reported ping/speed only. OpenVPN engine is not yet available."
-                    servers.take(20).forEachIndexed { index, server ->
-                        val item = Button(this).apply {
-                            isAllCaps = false
-                            textSize = 12f
-                            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                            text = (index + 1).toString() + ". " + server.country + " (" + server.countryCode + ") · " + server.ip +
-                                "\nPing: " + (if (server.pingMs > 0) server.pingMs.toString() + " ms" else "unknown") +
-                                " · Reported: " + server.speedMbps + " Mbps"
-                            setOnClickListener {
-                                getSharedPreferences("vpn_state", MODE_PRIVATE).edit()
-                                    .putString("selected_vpngate_ip", server.ip)
-                                    .putString("selected_vpngate_country", server.country)
-                                    .putString("selected_vpngate_config", server.openVpnConfigBase64)
-                                    .apply()
-                                protocolPicker.setSelection(2)
-                                getSharedPreferences("vpn_state", MODE_PRIVATE).edit()
-                                    .putInt("selected_protocol", 2)
-                                    .apply()
-                                serverDirectoryStatus.text = "Saved profile: " + server.country + " · " + server.ip +
-                                    ". OpenVPN engine is not installed, so this relay cannot connect yet."
-                                showStatus("OpenVPN profile selected · connection engine unavailable")
-                            }
-                        }
-                        publicServerList.addView(item, LinearLayout.LayoutParams(-1, dp(66)))
-                    }
+                    cachedPublicServers = servers
+                    serverDirectoryStatus.text = if (servers.isEmpty()) "No servers returned. Try again later."
+                    else "${servers.size} VPN Gate profiles · volunteer relays · directory-reported metrics, not phone tests."
+                    renderPublicServers()
                 }
             } catch (error: Exception) {
-                runOnUiThread {
-                    serverDirectoryStatus.text = "Could not load servers: " + (error.message ?: "network error")
-                }
+                runOnUiThread { serverDirectoryStatus.text = "Could not load VPN Gate: " + (error.message ?: "network error") }
             }
         }.start()
+    }
+
+    private fun renderPublicServers() {
+        if (!::publicServerList.isInitialized) return
+        publicServerList.removeAllViews()
+        val query = if (::serverSearch.isInitialized) serverSearch.text.toString().trim().lowercase() else ""
+        val filtered = cachedPublicServers
+            .filter { query.isBlank() || it.country.lowercase().contains(query) || it.countryCode.lowercase().contains(query) || it.ip.contains(query) }
+            .let { list ->
+                if (sortBySpeed) list.sortedByDescending { it.speedBps }
+                else list.sortedWith(compareBy<PublicVpnServer> { if (it.pingMs > 0) it.pingMs else Int.MAX_VALUE }.thenByDescending { it.speedBps })
+            }
+        if (filtered.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = if (cachedPublicServers.isEmpty()) "No cached servers. Refresh to retry." else "No servers match this search."
+                setTextColor(Color.LTGRAY)
+                setPadding(0, dp(12), 0, dp(12))
+            }
+            publicServerList.addView(empty)
+            return
+        }
+        filtered.take(30).forEachIndexed { index, server ->
+            val item = Button(this).apply {
+                isAllCaps = false
+                textSize = 12f
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                text = (index + 1).toString() + ". " + server.country + " (" + server.countryCode + ") · " + server.ip +
+                    "\nPing: " + (if (server.pingMs > 0) server.pingMs.toString() + " ms" else "unknown") +
+                    " · Reported: " + server.speedMbps + " Mbps · sessions: " + server.sessions
+                setOnClickListener {
+                    getSharedPreferences("vpn_state", MODE_PRIVATE).edit()
+                        .putString("selected_vpngate_ip", server.ip)
+                        .putString("selected_vpngate_country", server.country)
+                        .putString("selected_vpngate_config", server.openVpnConfigBase64)
+                        .putInt("selected_protocol", 2)
+                        .apply()
+                    protocolPicker.setSelection(2)
+                    serverDirectoryStatus.text = "Saved profile: " + server.country + " · " + server.ip +
+                        ". OpenVPN engine is not installed, so this relay cannot connect yet."
+                    showStatus("OpenVPN profile selected · connection engine unavailable")
+                }
+            }
+            publicServerList.addView(item, LinearLayout.LayoutParams(-1, dp(70)))
+        }
     }
 
     override fun onStart() {
