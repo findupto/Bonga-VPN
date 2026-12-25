@@ -26,7 +26,7 @@ object PublicVpnDirectory {
             requestMethod = "GET"
             connectTimeout = 15_000
             readTimeout = 25_000
-            setRequestProperty("User-Agent", "BongaVPN/0.8 Android")
+            setRequestProperty("User-Agent", "BongaVPN/0.9.2 Android")
         }
         try {
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -38,8 +38,10 @@ object PublicVpnDirectory {
                     val c = parseCsvLine(line)
                     if (c.size < 15) return@runCatching null
                     val ip = c[1].trim()
-                    if (!ip.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))) return@runCatching null
+                    val octets = ip.split(".")
+                    if (octets.size != 4 || octets.any { it.toIntOrNull()?.let { value -> value !in 0..255 } != false }) return@runCatching null
                     val config = c[14].trim()
+                    if (config.length > 250_000 || config.any { it.isWhitespace() }) return@runCatching null
                     if (config.isBlank()) return@runCatching null
                     PublicVpnServer(
                         hostName = c[0],
