@@ -11,6 +11,7 @@ import java.util.Base64
  */
 internal object OpenVpnProfileValidator {
     private const val MAX_PROFILE_BYTES = 512 * 1024
+    private val unsafeDirectives = setOf("up", "down", "route-up", "ipchange", "plugin", "management", "client-connect", "client-disconnect", "learn-address", "tls-verify", "auth-user-pass-verify", "client-config-dir", "script-security", "config", "cd", "chroot")
     private val remotePattern = Regex(
         """^remote\s+([A-Za-z0-9.-]+)\s+(\d{1,5})(?:\s+(udp|udp4|udp6|tcp|tcp4|tcp6|tcp-client))?\s*$""",
         RegexOption.IGNORE_CASE
@@ -43,6 +44,8 @@ internal object OpenVpnProfileValidator {
             .map { it.substringBefore('#').substringBefore(';').trim() }
             .filter { it.isNotEmpty() }
             .toList()
+        val unsafe = directives.firstOrNull { it.substringBefore(" ").lowercase() in unsafeDirectives }
+        require(unsafe == null) { "OpenVPN profile contains a blocked local command: " + unsafe?.substringBefore(" ") }
         require(directives.any { it.equals("client", ignoreCase = true) }) {
             "OpenVPN client profile is missing the client directive"
         }
