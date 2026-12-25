@@ -30,7 +30,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var connect: Button
     private lateinit var countryPicker: Spinner
     private lateinit var protocolPicker: Spinner
-    private var wireGuardConfigImported = false
     private var activeProtocol = 0
     private lateinit var progress: ProgressBar
     private lateinit var bridgeInput: EditText
@@ -52,7 +51,6 @@ class MainActivity : ComponentActivity() {
                 val config = contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     ?: error("Could not read selected file")
                 WireGuardController.validateAndSave(this, config)
-                wireGuardConfigImported = true
                 showStatus("WireGuard profile imported securely · ready to connect")
             } catch (error: Exception) {
                 showStatus("WireGuard import failed · ${error.message ?: "invalid profile"}")
@@ -166,6 +164,7 @@ class MainActivity : ComponentActivity() {
             setSelection(prefs.getInt("selected_protocol", 0).coerceIn(0, 2))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    activeProtocol = position
                     prefs.edit().putInt("selected_protocol", position).apply()
                 }
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -175,6 +174,14 @@ class MainActivity : ComponentActivity() {
             text = "IMPORT WIREGUARD CONFIG (.CONF)"
             isAllCaps = false
             setOnClickListener { wireGuardFilePicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) }
+        }
+        val removeWireGuard = Button(this).apply {
+            text = "REMOVE SAVED WIREGUARD PROFILE"
+            isAllCaps = false
+            setOnClickListener {
+                WireGuardController.clearSavedConfig(this@MainActivity)
+                showStatus("Saved WireGuard profile removed")
+            }
         }
         val freeWireGuardGuide = Button(this).apply {
             text = "GET FREE WIREGUARD PROFILE · PROTON"
@@ -273,6 +280,7 @@ class MainActivity : ComponentActivity() {
         panel.addView(protocolLabel)
         panel.addView(protocolPicker, LinearLayout.LayoutParams(-1, dp(52)))
         panel.addView(importWireGuard, LinearLayout.LayoutParams(-1, dp(46)))
+        panel.addView(removeWireGuard, LinearLayout.LayoutParams(-1, dp(44)))
         panel.addView(freeWireGuardGuide, LinearLayout.LayoutParams(-1, dp(44)))
         panel.addView(freeVpnOptions, LinearLayout.LayoutParams(-1, dp(44)))
         panel.addView(bridgeLabel)
@@ -293,7 +301,7 @@ class MainActivity : ComponentActivity() {
             background = rounded(Color.rgb(20, 37, 60), dp(18))
         }
         val serverTitle = TextView(this).apply {
-            text = "FASTEST FREE SERVERS · LIVE DIRECTORY"
+            text = "VPN GATE PUBLIC RELAYS · OPENVPN PROFILES ONLY"
             textSize = 12f
             letterSpacing = .08f
             typeface = Typeface.DEFAULT_BOLD
@@ -338,14 +346,14 @@ class MainActivity : ComponentActivity() {
                         serverDirectoryStatus.text = "No servers returned. Try again later."
                         return@runOnUiThread
                     }
-                    serverDirectoryStatus.text = "\${servers.size} public OpenVPN relays · sorted by reported ping, then speed"
+                    serverDirectoryStatus.text = "${servers.size} public OpenVPN profiles · directory-reported ping/speed only. OpenVPN engine is not yet available."
                     servers.take(20).forEachIndexed { index, server ->
                         val item = Button(this).apply {
                             isAllCaps = false
                             textSize = 12f
                             gravity = Gravity.START or Gravity.CENTER_VERTICAL
                             text = (index + 1).toString() + ". " + server.country + " (" + server.countryCode + ") · " + server.ip +
-                                "\\nPing: " + (if (server.pingMs > 0) server.pingMs.toString() + " ms" else "unknown") +
+                                "\nPing: " + (if (server.pingMs > 0) server.pingMs.toString() + " ms" else "unknown") +
                                 " · Reported: " + server.speedMbps + " Mbps"
                             setOnClickListener {
                                 getSharedPreferences("vpn_state", MODE_PRIVATE).edit()
@@ -353,7 +361,10 @@ class MainActivity : ComponentActivity() {
                                     .putString("selected_vpngate_country", server.country)
                                     .putString("selected_vpngate_config", server.openVpnConfigBase64)
                                     .apply()
-                                serverDirectoryStatus.text = "Selected " + server.country + " · " + server.ip + ". OpenVPN connection engine is not integrated yet."
+                                protocolPicker.setSelection(2)
+                                serverDirectoryStatus.text = "Saved profile: " + server.country + " · " + server.ip +
+                                    ". OpenVPN engine is not installed, so this relay cannot connect yet."
+                                showStatus("OpenVPN profile selected · connection engine unavailable")
                             }
                         }
                         publicServerList.addView(item, LinearLayout.LayoutParams(-1, dp(66)))
@@ -381,6 +392,8 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleVpn() {
         val connected = status.text.toString().startsWith("Connected ·")
+        activeProtocol = getSharedPreferences("vpn_state", MODE_PRIVATE)
+            .getInt("selected_protocol", activeProtocol).coerceIn(0, 2)
         if (connecting || connected) {
             if (activeProtocol == 1) {
                 Thread {
@@ -403,7 +416,7 @@ class MainActivity : ComponentActivity() {
         connecting = true
         activeProtocol = selectedProtocol()
         if (selectedProtocol() == 1) {
-            if (!wireGuardConfigImported && !WireGuardController.hasSavedConfig(this)) {
+            if (!WireGuardController.hasSavedConfig(this)) {
                 connecting = false
                 showStatus("Import a valid WireGuard .conf profile first")
                 return
@@ -431,13 +444,16 @@ class MainActivity : ComponentActivity() {
     private fun showStatus(value: String) {
         if (!::status.isInitialized) return
         status.text = value
+        getSharedPreferences("vpn_state", MODE_PRIVATE).edit().putString("status", value).apply()
+        val connected = value.startsWith("Connected ·")
         val percent = Regex("(\\d{1,3})%").find(value)?.groupValues?.get(1)?.toIntOrNull()
-        val failed = value.startsWith("Connection failed") || value == "VPN permission was not granted"
         connecting = value.startsWith("Starting") || value.startsWith("Preparing") || value.startsWith("Bootstrapping") || value.startsWith("Checking") || value.startsWith("Tor route ready") || value.startsWith("Disconnecting") || percent != null
         progress.isIndeterminate = connecting && percent == null
         progress.progress = (percent ?: if (value.startsWith("Connected ·")) 100 else 0).coerceIn(0, 100)
         progress.visibility = if (connecting || value.startsWith("Connected ·")) View.VISIBLE else View.GONE
-        connect.text = if (connecting) "CANCEL CONNECTION" else if (value.startsWith("Connected ·")) "DISCONNECT" else "CONNECT VPN"
+        connect.text = if (connecting) "CANCEL CONNECTION" else if (connected) "DISCONNECT" else "CONNECT VPN"
+        if (::protocolPicker.isInitialized) protocolPicker.isEnabled = !connecting && !connected
+        if (::countryPicker.isInitialized) countryPicker.isEnabled = !connecting && !connected
     }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
