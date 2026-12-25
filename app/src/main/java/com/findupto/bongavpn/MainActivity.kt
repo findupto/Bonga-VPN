@@ -362,6 +362,9 @@ class MainActivity : ComponentActivity() {
                                     .putString("selected_vpngate_config", server.openVpnConfigBase64)
                                     .apply()
                                 protocolPicker.setSelection(2)
+                                getSharedPreferences("vpn_state", MODE_PRIVATE).edit()
+                                    .putInt("selected_protocol", 2)
+                                    .apply()
                                 serverDirectoryStatus.text = "Saved profile: " + server.country + " · " + server.ip +
                                     ". OpenVPN engine is not installed, so this relay cannot connect yet."
                                 showStatus("OpenVPN profile selected · connection engine unavailable")
