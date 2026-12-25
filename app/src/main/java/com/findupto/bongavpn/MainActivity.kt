@@ -38,6 +38,8 @@ class MainActivity : ComponentActivity() {
     private var connecting = false
     private var cachedPublicServers: List<PublicVpnServer> = emptyList()
     private var sortBySpeed = false
+    private var displayedServerCount = 50
+    private lateinit var showMoreServers: Button
     private lateinit var serverSearch: EditText
 
     private val countries = listOf(
@@ -347,7 +349,10 @@ class MainActivity : ComponentActivity() {
             background = rounded(Color.rgb(12, 27, 46), dp(10))
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderPublicServers() }
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    displayedServerCount = 50
+                    renderPublicServers()
+                }
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
@@ -357,6 +362,15 @@ class MainActivity : ComponentActivity() {
             setOnClickListener {
                 sortBySpeed = !sortBySpeed
                 text = if (sortBySpeed) "SORT: HIGHEST REPORTED SPEED" else "SORT: LOWEST REPORTED PING"
+                displayedServerCount = 50
+                renderPublicServers()
+            }
+        }
+        showMoreServers = Button(this).apply {
+            text = "SHOW MORE SERVERS"
+            isAllCaps = false
+            setOnClickListener {
+                displayedServerCount = (displayedServerCount + 50).coerceAtMost(PublicVpnDirectory.MAX_SERVERS)
                 renderPublicServers()
             }
         }
@@ -393,6 +407,7 @@ class MainActivity : ComponentActivity() {
         serverPanel.addView(moreSources)
         serverPanel.addView(officialDirectory)
         serverPanel.addView(publicServerList)
+        serverPanel.addView(showMoreServers)
         root.addView(serverPanel, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(18)
         })
@@ -441,7 +456,11 @@ class MainActivity : ComponentActivity() {
             publicServerList.addView(empty)
             return
         }
-        filtered.take(30).forEachIndexed { index, server ->
+        val visibleServers = filtered.take(displayedServerCount)
+        serverDirectoryStatus.text = "Showing ${visibleServers.size} of ${filtered.size} matching relays · ${cachedPublicServers.size} loaded. Directory metrics are not phone tests."
+        showMoreServers.visibility = if (visibleServers.size < filtered.size) View.VISIBLE else View.GONE
+        showMoreServers.isEnabled = visibleServers.size < PublicVpnDirectory.MAX_SERVERS
+        visibleServers.forEachIndexed { index, server ->
             val item = Button(this).apply {
                 isAllCaps = false
                 textSize = 12f
