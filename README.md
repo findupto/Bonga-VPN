@@ -28,7 +28,7 @@ Bonga can retrieve the live VPN Gate public relay directory over HTTPS, search b
 
 ## Additional protocol support (0.9.0 development)
 
-- **WireGuard:** Bonga embeds the official WireGuard Android userspace tunnel library. Import a provider-issued `.conf` file in the app; the profile is parsed before use and encrypted at rest with an Android Keystore AES-GCM key. A real server endpoint, peer public key, and private key are required. No public WireGuard IP-only list is fabricated.
+- **WireGuard:** Bonga embeds the official WireGuard Android userspace tunnel library. Import a provider-issued `.conf` file in the app; the profile is read with a strict 64 KB streaming limit, parsed before use, and encrypted at rest with an Android Keystore AES-GCM key. A real server endpoint, peer public key, and private key are required. No public WireGuard IP-only list is fabricated.
 - **Free WireGuard source:** Proton VPN documents downloadable WireGuard profiles for third-party clients; free-plan configuration choices/features are restricted by Proton. See https://protonvpn.com/support/wireguard-configurations and https://protonvpn.com/free-vpn/download.
 - **Other free protocol provider:** Windscribe's free tier includes WireGuard, OpenVPN, IKEv2, Stealth and WStunnel, with monthly data/location limits; provider-issued credentials and service app are required for its managed connections. See https://windscribe.com/features/windows.
 - **OpenVPN:** VPN Gate relay discovery and profile selection remain available, but Bonga's OpenVPN engine is not integrated yet. Selecting OpenVPN therefore reports that it is not connectable rather than pretending to establish a tunnel.
