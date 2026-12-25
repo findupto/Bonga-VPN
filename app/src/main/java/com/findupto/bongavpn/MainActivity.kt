@@ -61,6 +61,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val openVpnExportPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/x-openvpn-profile")) { uri ->
+        if (uri != null) {
+            try {
+                val encoded = getSharedPreferences("vpn_state", MODE_PRIVATE)
+                    .getString("selected_vpngate_config", null)
+                    ?: error("Select a VPN Gate relay first")
+                val profile = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                contentResolver.openOutputStream(uri)?.use { it.write(profile) }
+                    ?: error("Could not write the profile")
+                showStatus("OpenVPN profile exported · import it into an OpenVPN client")
+            } catch (error: Exception) {
+                showStatus("Profile export failed · ${error.message ?: "file error"}")
+            }
+        }
+    }
+
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -343,6 +359,19 @@ class MainActivity : ComponentActivity() {
                 renderPublicServers()
             }
         }
+        val exportOpenVpn = Button(this).apply {
+            text = "EXPORT SELECTED .OVPN PROFILE"
+            isAllCaps = false
+            setOnClickListener {
+                val selected = getSharedPreferences("vpn_state", MODE_PRIVATE)
+                    .getString("selected_vpngate_config", null)
+                if (selected.isNullOrBlank()) {
+                    showStatus("Select a VPN Gate relay before exporting")
+                } else {
+                    openVpnExportPicker.launch("bonga-vpngate-profile.ovpn")
+                }
+            }
+        }
         val moreSources = Button(this).apply {
             text = "MORE PUBLIC SERVER DIRECTORIES"
             isAllCaps = false
@@ -357,6 +386,7 @@ class MainActivity : ComponentActivity() {
         serverPanel.addView(serverTitle)
         serverPanel.addView(serverDirectoryStatus)
         serverPanel.addView(refreshServers)
+        serverPanel.addView(exportOpenVpn)
         serverPanel.addView(serverSearch, LinearLayout.LayoutParams(-1, dp(48)))
         serverPanel.addView(sortServers)
         serverPanel.addView(moreSources)
