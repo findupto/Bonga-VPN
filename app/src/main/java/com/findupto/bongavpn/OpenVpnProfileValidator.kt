@@ -44,8 +44,8 @@ internal object OpenVpnProfileValidator {
             .map { it.substringBefore('#').substringBefore(';').trim() }
             .filter { it.isNotEmpty() }
             .toList()
-        val unsafe = directives.firstOrNull { it.substringBefore(" ").lowercase() in unsafeDirectives }
-        require(unsafe == null) { "OpenVPN profile contains a blocked local command: " + unsafe?.substringBefore(" ") }
+        val unsafe = directives.firstOrNull { it.trim().split(Regex("""\\s+"""), limit = 2).first().lowercase() in unsafeDirectives }
+        require(unsafe == null) { "OpenVPN profile contains a blocked local command: " + unsafe?.trim()?.split(Regex("""\\s+"""), limit = 2)?.first() }
         require(directives.any { it.equals("client", ignoreCase = true) }) {
             "OpenVPN client profile is missing the client directive"
         }
