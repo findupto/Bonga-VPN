@@ -46,4 +46,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("info.guardianproject:tor-android:0.4.8.22") { isTransitive = false }
     implementation("com.netzarchitekten:IPtProxy:5.5.1")
+    testImplementation("junit:junit:4.13.2")
 }
