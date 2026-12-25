@@ -33,15 +33,15 @@ class PublicVpnDirectoryTest {
 
     @Test
     fun rejectsInvalidBase64Profiles() {
-        val header = "#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\\n"
+        val header = "#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\n"
         val csv = header + row("bad-profile", "4.4.4.4", "4", "not-base64!")
         assertEquals(0, PublicVpnDirectory.parseResponse(csv).size)
     }
 
     @Test
     fun keepsUpToOneThousandUniquePublicRelays() {
-        val header = "#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\\n"
-        val rows = (1..1_005).joinToString("\\n") { index ->
+        val header = "#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\n"
+        val rows = (1..1_005).joinToString("\n") { index ->
             val ip = "10.${index / 65_536}.${(index / 256) % 256}.${index % 256}"
             row("relay-$index", ip, "20", "YWJj")
         }
