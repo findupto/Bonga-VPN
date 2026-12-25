@@ -11,7 +11,7 @@ import java.util.Base64
  */
 internal object OpenVpnProfileValidator {
     private const val MAX_PROFILE_BYTES = 512 * 1024
-    private val unsafeDirectives = setOf("up", "down", "route-up", "ipchange", "plugin", "management", "client-connect", "client-disconnect", "learn-address", "tls-verify", "auth-user-pass-verify", "client-config-dir", "script-security", "config", "cd", "chroot")
+    private val unsafeDirectives = setOf("up", "down", "route-up", "route-pre-down", "ipchange", "iproute", "plugin", "management", "client-connect", "client-disconnect", "learn-address", "tls-verify", "tls-crypt-v2-verify", "auth-user-pass-verify", "client-config-dir", "script-security", "config", "cd", "chroot")
     private val remotePattern = Regex(
         """^remote\s+([A-Za-z0-9.-]+)\s+(\d{1,5})(?:\s+(udp|udp4|udp6|tcp|tcp4|tcp6|tcp-client))?\s*$""",
         RegexOption.IGNORE_CASE
@@ -52,12 +52,14 @@ internal object OpenVpnProfileValidator {
         require(directives.any { it.matches(Regex("""^dev\s+tun\w*$""")) }) {
             "OpenVPN profile must use a TUN device"
         }
-        val remote = directives.firstOrNull { Regex("""^remote\s+""", RegexOption.IGNORE_CASE).containsMatchIn(it) }
-            ?: throw IllegalArgumentException("OpenVPN profile is missing a remote server")
-        val match = remotePattern.matchEntire(remote)
-            ?: throw IllegalArgumentException("OpenVPN remote server or port is invalid")
-        val port = match.groupValues[2].toIntOrNull()
-        require(port != null && port in 1..65535) { "OpenVPN remote port is out of range" }
+        val remotes = directives.filter { Regex("""^remote\s+""", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+        require(remotes.isNotEmpty()) { "OpenVPN profile is missing a remote server" }
+        remotes.forEach { remote ->
+            val match = remotePattern.matchEntire(remote)
+                ?: throw IllegalArgumentException("OpenVPN remote server or port is invalid")
+            val port = match.groupValues[2].toIntOrNull()
+            require(port != null && port in 1..65535) { "OpenVPN remote port is out of range" }
+        }
         return bytes
     }
 }
