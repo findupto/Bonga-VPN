@@ -57,6 +57,23 @@ class OpenVpnProfileValidatorTest {
     }
 
     @Test
+    fun rejectsProfilesWithScriptHooks() {
+        val profile = validProfile + "\nscript-security 2\nup /tmp/evil.sh"
+        assertThrows(IllegalArgumentException::class.java) {
+            OpenVpnProfileValidator.decodeAndValidate(encoded(profile))
+        }
+    }
+
+    @Test
+    fun rejectsProfilesWithPluginOrManagementCommands() {
+        listOf("plugin /tmp/evil.so", "management 127.0.0.1 7505").forEach { command ->
+            assertThrows(IllegalArgumentException::class.java) {
+                OpenVpnProfileValidator.decodeAndValidate(encoded(validProfile + "\n" + command))
+            }
+        }
+    }
+
+    @Test
     fun rejectsOversizedProfiles() {
         val profile = validProfile + "\n" + "x".repeat(520 * 1024)
         assertThrows(IllegalArgumentException::class.java) {
