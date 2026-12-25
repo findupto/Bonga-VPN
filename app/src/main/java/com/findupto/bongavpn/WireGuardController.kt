@@ -5,6 +5,8 @@ import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -21,6 +23,21 @@ object WireGuardController {
     private const val IV = "config_iv"
     private const val KEY_ALIAS = "bonga_wireguard_config_v1"
     private const val TUNNEL_NAME = "Bonga-WireGuard"
+    internal const val MAX_CONFIG_BYTES = 64 * 1024
+
+    internal fun readLimited(input: InputStream): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= MAX_CONFIG_BYTES) { "Profile must not exceed 64 KB" }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
 
     private val tunnel = object : Tunnel {
         override fun getName(): String = TUNNEL_NAME
@@ -31,7 +48,7 @@ object WireGuardController {
 
     @Synchronized
     fun validateAndSave(context: Context, bytes: ByteArray) {
-        require(bytes.isNotEmpty() && bytes.size <= 64 * 1024) { "Profile must be between 1 byte and 64 KB" }
+        require(bytes.isNotEmpty() && bytes.size <= MAX_CONFIG_BYTES) { "Profile must be between 1 byte and 64 KB" }
         val text = bytes.toString(Charsets.UTF_8)
         require(text.contains("[Interface]") && text.contains("[Peer]")) {
             "Expected a WireGuard configuration with [Interface] and [Peer] sections"
