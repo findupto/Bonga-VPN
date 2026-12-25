@@ -54,7 +54,7 @@ Selecting a VPN Gate relay now switches the protocol selector to OpenVPN and cle
 
 ## OpenVPN profile export validation (0.9.4)
 
-Before writing a selected VPN Gate profile, Bonga strictly decodes its Base64 payload, enforces a 512 KB size limit, checks UTF-8 text, and requires an OpenVPN client profile with a TUN device and a valid remote host/port. Invalid or malformed profiles are rejected before export. This is input validation only: Bonga still does not contain an OpenVPN connection engine, so exported profiles must be imported into a separate compatible OpenVPN app.
+Before writing a selected VPN Gate profile, Bonga strictly decodes its Base64 payload, enforces a 512 KB size limit, checks UTF-8 text, and requires an OpenVPN client profile with a TUN device and a valid remote host/port. Invalid or malformed profiles are rejected before export. Profiles containing local script hooks, plugins, management interfaces, or other blocked local-execution directives are also rejected. This is input validation only: Bonga still does not contain an OpenVPN connection engine, so exported profiles must be imported into a separate compatible OpenVPN app.
 
 ## Native build
 
