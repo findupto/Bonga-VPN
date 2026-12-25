@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
                 val encoded = getSharedPreferences("vpn_state", MODE_PRIVATE)
                     .getString("selected_vpngate_config", null)
                     ?: error("Select a VPN Gate relay first")
-                val profile = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+                val profile = OpenVpnProfileValidator.decodeAndValidate(encoded)
                 contentResolver.openOutputStream(uri)?.use { it.write(profile) }
                     ?: error("Could not write the profile")
                 showStatus("OpenVPN profile exported · import it into an OpenVPN client")
