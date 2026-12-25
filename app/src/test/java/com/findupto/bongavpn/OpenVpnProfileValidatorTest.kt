@@ -65,6 +65,20 @@ class OpenVpnProfileValidatorTest {
     }
 
     @Test
+    fun rejectsTabSeparatedScriptDirectives() {
+        val profile = validProfile + "\nup\t/tmp/unsafe.sh"
+        assertThrows(IllegalArgumentException::class.java) {
+            OpenVpnProfileValidator.decodeAndValidate(encoded(profile))
+        }
+    }
+
+    @Test
+    fun acceptsTabSeparatedRemoteDirective() {
+        val profile = validProfile.replace("remote vpn.example.org 1194 udp", "remote\tvpn.example.org\t1194\tudp")
+        assertArrayEquals(profile.toByteArray(Charsets.UTF_8), OpenVpnProfileValidator.decodeAndValidate(encoded(profile)))
+    }
+
+    @Test
     fun rejectsProfilesWithPluginOrManagementCommands() {
         listOf("plugin /tmp/evil.so", "management 127.0.0.1 7505").forEach { command ->
             assertThrows(IllegalArgumentException::class.java) {
