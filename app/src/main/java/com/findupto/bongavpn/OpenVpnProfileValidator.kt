@@ -44,15 +44,15 @@ internal object OpenVpnProfileValidator {
             .map { it.substringBefore('#').substringBefore(';').trim() }
             .filter { it.isNotEmpty() }
             .toList()
-        val unsafe = directives.firstOrNull { it.trim().split(Regex("""\\s+"""), limit = 2).first().lowercase() in unsafeDirectives }
-        require(unsafe == null) { "OpenVPN profile contains a blocked local command: " + unsafe?.trim()?.split(Regex("""\\s+"""), limit = 2)?.first() }
+        val unsafe = directives.firstOrNull { it.trim().split(Regex("""\s+"""), limit = 2).first().lowercase() in unsafeDirectives }
+        require(unsafe == null) { "OpenVPN profile contains a blocked local command: " + unsafe?.trim()?.split(Regex("""\s+"""), limit = 2)?.first() }
         require(directives.any { it.equals("client", ignoreCase = true) }) {
             "OpenVPN client profile is missing the client directive"
         }
         require(directives.any { it.matches(Regex("""^dev\s+tun\w*$""")) }) {
             "OpenVPN profile must use a TUN device"
         }
-        val remote = directives.firstOrNull { Regex("""^remote\\s+""", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+        val remote = directives.firstOrNull { Regex("""^remote\s+""", RegexOption.IGNORE_CASE).containsMatchIn(it) }
             ?: throw IllegalArgumentException("OpenVPN profile is missing a remote server")
         val match = remotePattern.matchEntire(remote)
             ?: throw IllegalArgumentException("OpenVPN remote server or port is invalid")
