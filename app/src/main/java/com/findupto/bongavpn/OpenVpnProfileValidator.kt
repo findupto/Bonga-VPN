@@ -52,7 +52,7 @@ internal object OpenVpnProfileValidator {
         require(directives.any { it.matches(Regex("""^dev\s+tun\w*$""")) }) {
             "OpenVPN profile must use a TUN device"
         }
-        val remote = directives.firstOrNull { it.startsWith("remote ", ignoreCase = true) }
+        val remote = directives.firstOrNull { Regex("""^remote\\s+""", RegexOption.IGNORE_CASE).containsMatchIn(it) }
             ?: throw IllegalArgumentException("OpenVPN profile is missing a remote server")
         val match = remotePattern.matchEntire(remote)
             ?: throw IllegalArgumentException("OpenVPN remote server or port is invalid")
