@@ -78,7 +78,7 @@ object WireGuardController {
 
     @Synchronized
     fun clearSavedConfig(context: Context) {
-        disconnect(context)
+        runCatching { disconnect(context) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .remove(CONFIG)
             .remove(IV)
