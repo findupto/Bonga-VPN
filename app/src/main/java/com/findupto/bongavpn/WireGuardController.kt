@@ -46,6 +46,14 @@ object WireGuardController {
             .apply()
     }
 
+    @Synchronized
+    fun clearSavedConfig(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(CONFIG)
+            .remove(IV)
+            .apply()
+    }
+
     fun hasSavedConfig(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(CONFIG)
 
