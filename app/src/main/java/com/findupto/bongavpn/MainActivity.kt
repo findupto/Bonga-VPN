@@ -51,8 +51,9 @@ class MainActivity : ComponentActivity() {
     private val wireGuardFilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
-                val config = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Could not read selected file")
+                val config = contentResolver.openInputStream(uri)?.use {
+                    WireGuardController.readLimited(it)
+                } ?: error("Could not read selected file")
                 WireGuardController.validateAndSave(this, config)
                 showStatus("WireGuard profile imported securely · ready to connect")
             } catch (error: Exception) {
