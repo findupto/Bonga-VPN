@@ -7,6 +7,9 @@ import com.wireguard.config.Config
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -39,6 +42,16 @@ object WireGuardController {
         return output.toByteArray()
     }
 
+    internal fun decodeUtf8Profile(bytes: ByteArray): String = try {
+        StandardCharsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes))
+            .toString()
+    } catch (_: Exception) {
+        throw IllegalArgumentException("WireGuard profile is not valid UTF-8 text")
+    }
+
     private val tunnel = object : Tunnel {
         override fun getName(): String = TUNNEL_NAME
         override fun onStateChange(newState: Tunnel.State) = Unit
@@ -49,7 +62,7 @@ object WireGuardController {
     @Synchronized
     fun validateAndSave(context: Context, bytes: ByteArray) {
         require(bytes.isNotEmpty() && bytes.size <= MAX_CONFIG_BYTES) { "Profile must be between 1 byte and 64 KB" }
-        val text = bytes.toString(Charsets.UTF_8)
+        val text = decodeUtf8Profile(bytes)
         require(text.contains("[Interface]") && text.contains("[Peer]")) {
             "Expected a WireGuard configuration with [Interface] and [Peer] sections"
         }
@@ -86,7 +99,12 @@ object WireGuardController {
             GCMParameterSpec(128, android.util.Base64.decode(iv, android.util.Base64.DEFAULT))
         )
         val clear = cipher.doFinal(android.util.Base64.decode(encrypted, android.util.Base64.DEFAULT))
-        val config = Config.parse(ByteArrayInputStream(clear))
+        val config = try {
+            decodeUtf8Profile(clear)
+            Config.parse(ByteArrayInputStream(clear))
+        } finally {
+            clear.fill(0)
+        }
         val engine = backend ?: GoBackend(context.applicationContext).also { backend = it }
         engine.setState(tunnel, Tunnel.State.UP, config)
     }
