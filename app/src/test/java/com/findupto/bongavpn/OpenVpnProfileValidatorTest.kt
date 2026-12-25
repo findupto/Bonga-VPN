@@ -79,6 +79,27 @@ class OpenVpnProfileValidatorTest {
     }
 
     @Test
+    fun rejectsInvalidSecondaryRemoteEndpoint() {
+        val profile = validProfile + "\nremote backup.example.org 70000 udp"
+        assertThrows(IllegalArgumentException::class.java) {
+            OpenVpnProfileValidator.decodeAndValidate(encoded(profile))
+        }
+    }
+
+    @Test
+    fun rejectsAdditionalLocalExecutionDirectives() {
+        listOf(
+            "route-pre-down /tmp/cleanup.sh",
+            "iproute /tmp/custom-route",
+            "tls-crypt-v2-verify /tmp/verify.sh"
+        ).forEach { command ->
+            assertThrows(IllegalArgumentException::class.java) {
+                OpenVpnProfileValidator.decodeAndValidate(encoded(validProfile + "\n" + command))
+            }
+        }
+    }
+
+    @Test
     fun rejectsProfilesWithPluginOrManagementCommands() {
         listOf("plugin /tmp/evil.so", "management 127.0.0.1 7505").forEach { command ->
             assertThrows(IllegalArgumentException::class.java) {
