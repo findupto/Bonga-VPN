@@ -42,7 +42,7 @@ Bonga can retrieve the live VPN Gate public relay directory over HTTPS, search b
 | Tor direct, Snowflake, custom obfs4/WebTunnel bridges | Implemented; bridge lines must be obtained from Tor |
 | Tor exit IP verification and best-effort country lookup | Implemented |
 | Tor watchdog and native bridge restart | Implemented; recovery behavior requires device testing |
-| WireGuard profile import, encrypted storage, connect/disconnect, profile removal | Implemented; requires provider-issued config and device testing |
+| WireGuard profile import, encrypted storage, connect/disconnect, profile removal (also deletes its Keystore key) | Implemented; requires provider-issued config and device testing |
 | VPN Gate public relay discovery, search, sorting and profile selection | Implemented; up to 5,000 validated results loaded, 50 per page; volunteer relays are untrusted |\n| Export VPN Gate `.ovpn` profile to external client | Implemented; external client required |\n| Alternative directory links (official VPN Gate and ip8 viewer) | External browser links; no second independent relay network |
 | OpenVPN connection | Not implemented |
 | Automatic fastest-server measurement | Not implemented; VPN Gate ping/speed are directory-reported values |
