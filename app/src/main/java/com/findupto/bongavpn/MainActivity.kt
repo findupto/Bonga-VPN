@@ -420,6 +420,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshPublicServers() {
+        displayedServerCount = 50
         serverDirectoryStatus.text = "Loading live VPN Gate server list…"
         publicServerList.removeAllViews()
         Thread {
@@ -448,6 +449,7 @@ class MainActivity : ComponentActivity() {
                 else list.sortedWith(compareBy<PublicVpnServer> { if (it.pingMs > 0) it.pingMs else Int.MAX_VALUE }.thenByDescending { it.speedBps })
             }
         if (filtered.isEmpty()) {
+            showMoreServers.visibility = View.GONE
             val empty = TextView(this).apply {
                 text = if (cachedPublicServers.isEmpty()) "No cached servers. Refresh to retry." else "No servers match this search."
                 setTextColor(Color.LTGRAY)
