@@ -78,10 +78,13 @@ object WireGuardController {
 
     @Synchronized
     fun clearSavedConfig(context: Context) {
+        disconnect(context)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .remove(CONFIG)
             .remove(IV)
             .apply()
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (store.containsAlias(KEY_ALIAS)) store.deleteEntry(KEY_ALIAS)
     }
 
     fun hasSavedConfig(context: Context): Boolean =
@@ -95,7 +98,7 @@ object WireGuardController {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(
             Cipher.DECRYPT_MODE,
-            getOrCreateKey(),
+            getExistingKey() ?: error("WireGuard encryption key is missing; re-import the profile"),
             GCMParameterSpec(128, android.util.Base64.decode(iv, android.util.Base64.DEFAULT))
         )
         val clear = cipher.doFinal(android.util.Base64.decode(encrypted, android.util.Base64.DEFAULT))
@@ -115,10 +118,13 @@ object WireGuardController {
         engine.setState(tunnel, Tunnel.State.DOWN, null)
     }
 
-    private fun getOrCreateKey(): SecretKey {
+    private fun getExistingKey(): SecretKey? {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val existing = store.getKey(KEY_ALIAS, null) as? SecretKey
-        if (existing != null) return existing
+        return store.getKey(KEY_ALIAS, null) as? SecretKey
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        getExistingKey()?.let { return it }
         val generator = KeyGenerator.getInstance("AES", "AndroidKeyStore")
         generator.init(
             android.security.keystore.KeyGenParameterSpec.Builder(
