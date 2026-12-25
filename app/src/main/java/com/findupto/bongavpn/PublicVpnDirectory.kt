@@ -30,10 +30,18 @@ object PublicVpnDirectory {
         }
         try {
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val lines = body.lineSequence().filter { it.isNotBlank() }.toList()
-            val headerIndex = lines.indexOfFirst { it.trimStart().startsWith("#HostName,") }
-            if (headerIndex < 0) error("VPN Gate returned an unknown server-list format")
-            return lines.drop(headerIndex + 1).mapNotNull { line ->
+            return parseResponse(body)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** Pure parser so directory input validation can be regression-tested without network access. */
+    internal fun parseResponse(body: String): List<PublicVpnServer> {
+        val lines = body.lineSequence().filter { it.isNotBlank() }.toList()
+        val headerIndex = lines.indexOfFirst { it.trimStart().startsWith("#HostName,") }
+        if (headerIndex < 0) error("VPN Gate returned an unknown server-list format")
+        return lines.drop(headerIndex + 1).mapNotNull { line ->
                 runCatching {
                     val c = parseCsvLine(line)
                     if (c.size < 15) return@runCatching null
@@ -58,9 +66,6 @@ object PublicVpnDirectory {
                 .sortedWith(compareBy<PublicVpnServer> { if (it.pingMs > 0) it.pingMs else Int.MAX_VALUE }
                     .thenByDescending { it.speedBps })
                 .take(100)
-        } finally {
-            connection.disconnect()
-        }
     }
 
     private fun parseCsvLine(line: String): List<String> {
