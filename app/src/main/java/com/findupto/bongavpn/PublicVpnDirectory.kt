@@ -23,8 +23,8 @@ data class PublicVpnServer(
 /** Reads the public volunteer relay directory published by VPN Gate. */
 object PublicVpnDirectory {
     private const val API = "https://www.vpngate.net/api/iphone/"
-    internal const val MAX_SERVERS = 1_000
-    internal const val MAX_RESPONSE_BYTES = 12 * 1024 * 1024
+    internal const val MAX_SERVERS = 5_000
+    internal const val MAX_RESPONSE_BYTES = 16 * 1024 * 1024
     private const val READ_BUFFER_BYTES = 8 * 1024
 
     fun fetch(): List<PublicVpnServer> {
