@@ -52,6 +52,10 @@ Bonga can retrieve the live VPN Gate public relay directory over HTTPS, search b
 
 Selecting a VPN Gate relay now switches the protocol selector to OpenVPN and clearly reports that the profile is directory-only. It does not start Tor or claim an OpenVPN connection. The WireGuard profile can be removed from the app; its encrypted configuration is stored separately from ordinary preferences.
 
+## OpenVPN profile export validation (0.9.4)
+
+Before writing a selected VPN Gate profile, Bonga strictly decodes its Base64 payload, enforces a 512 KB size limit, checks UTF-8 text, and requires an OpenVPN client profile with a TUN device and a valid remote host/port. Invalid or malformed profiles are rejected before export. This is input validation only: Bonga still does not contain an OpenVPN connection engine, so exported profiles must be imported into a separate compatible OpenVPN app.
+
 ## Native build
 
 GitHub Actions checks out the pinned MIT-licensed Tor Button reference source at commit `7bc8248b32c716f5ca03272fb6ac83f528887739` and copies its vendored `hev-socks5-tunnel` sources into the build workspace.
