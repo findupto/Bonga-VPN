@@ -80,6 +80,7 @@ object PublicVpnDirectory {
                     val decodedConfig = runCatching { Base64.getDecoder().decode(config) }.getOrNull()
                         ?: return@runCatching null
                     if (decodedConfig.isEmpty() || decodedConfig.size > 512 * 1024) return@runCatching null
+                    if (!isNoInteractiveVerificationProfile(decodedConfig)) return@runCatching null
                     PublicVpnServer(
                         hostName = c[0],
                         ip = ip,
@@ -95,6 +96,28 @@ object PublicVpnDirectory {
                 .sortedWith(compareBy<PublicVpnServer> { if (it.pingMs > 0) it.pingMs else Int.MAX_VALUE }
                     .thenByDescending { it.speedBps })
                 .take(MAX_SERVERS)
+    }
+
+    /** Excludes profiles that prompt for credentials or an interactive auth challenge. */
+    internal fun isNoInteractiveVerificationProfile(profileBytes: ByteArray): Boolean {
+        val text = try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(profileBytes)).toString()
+        } catch (_: Exception) {
+            return false
+        }
+        val interactiveDirectives = setOf("auth-user-pass", "askpass", "static-challenge")
+        return text.lineSequence()
+            .map { it.substringBefore('#').substringBefore(';').trim() }
+            .filter { it.isNotEmpty() }
+            .none { line ->
+                val parts = line.split(Regex("""\s+"""), limit = 2)
+                val directive = parts.firstOrNull()?.lowercase() ?: return@none false
+                directive in interactiveDirectives ||
+                    (directive == "auth-retry" && parts.getOrNull(1)?.trim()?.equals("interact", true) == true)
+            }
     }
 
     private fun parseCsvLine(line: String): List<String> {
