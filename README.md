@@ -77,3 +77,8 @@ The VPN builder routes both IPv4 and IPv6 default traffic through the TUN interf
 ## Third-party components
 
 See `THIRD_PARTY_NOTICES.md` for pinned source details and upstream licenses.
+
+
+### Automatic public relay discovery
+
+Bonga schedules a WorkManager refresh of the VPN Gate public relay catalogue every 6 hours when a network connection is available. It also refreshes when the app opens, validates profiles and skips interactive credential/verification prompts, then atomically updates a bounded local cache (up to 5,000 entries / 16 MB). Cached relays are shown immediately while a fresh directory fetch runs. If the network is unavailable, the last saved catalogue remains available; newly discovered relays still require internet access. Directory-reported ping/speed are not active device-side reachability tests. The selected VPN Gate profile still cannot connect until a native OpenVPN engine is integrated.
