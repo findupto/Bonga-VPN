@@ -49,6 +49,26 @@ class PublicVpnDirectoryTest {
     }
 
     @Test
+    fun skipsProfilesThatRequireInteractiveCredentialsOrVerification() {
+        assertEquals(false, PublicVpnDirectory.isNoInteractiveVerificationProfile(
+            "client\ndev tun\nremote example.com 1194\nauth-user-pass\n".toByteArray()
+        ))
+        assertEquals(false, PublicVpnDirectory.isNoInteractiveVerificationProfile(
+            "client\ndev tun\nremote example.com 1194\nstatic-challenge OTP 1\n".toByteArray()
+        ))
+        assertEquals(false, PublicVpnDirectory.isNoInteractiveVerificationProfile(
+            "client\ndev tun\nremote example.com 1194\nauth-retry interact\n".toByteArray()
+        ))
+    }
+
+    @Test
+    fun acceptsProfilesWithoutInteractiveVerification() {
+        assertEquals(true, PublicVpnDirectory.isNoInteractiveVerificationProfile(
+            "client\ndev tun\nremote example.com 1194 udp\n".toByteArray()
+        ))
+    }
+
+    @Test
     fun rejectsResponseBeyondReadLimit() {
         assertThrows(IllegalArgumentException::class.java) {
             PublicVpnDirectory.readLimited(java.io.ByteArrayInputStream(ByteArray(5)), 4)
