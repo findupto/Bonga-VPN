@@ -401,6 +401,12 @@ class MainActivity : ComponentActivity() {
         serverPanel.addView(serverTitle)
         serverPanel.addView(serverDirectoryStatus)
         serverPanel.addView(refreshServers)
+        val autoSelectServer = Button(this).apply {
+            text = "AUTO SELECT BEST NO-LOGIN SERVER"
+            isAllCaps = false
+            setOnClickListener { selectBestPublicServer() }
+        }
+        serverPanel.addView(autoSelectServer)
         serverPanel.addView(exportOpenVpn)
         serverPanel.addView(serverSearch, LinearLayout.LayoutParams(-1, dp(48)))
         serverPanel.addView(sortServers)
@@ -436,6 +442,26 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { serverDirectoryStatus.text = "Could not load VPN Gate: " + (error.message ?: "network error") }
             }
         }.start()
+    }
+
+    private fun selectBestPublicServer() {
+        val best = cachedPublicServers
+            .filter { it.pingMs > 0 }
+            .sortedWith(compareBy<PublicVpnServer> { it.pingMs }.thenByDescending { it.speedBps })
+            .firstOrNull()
+        if (best == null) {
+            showStatus("No eligible no-login relay loaded · refresh the server list")
+            return
+        }
+        getSharedPreferences("vpn_state", MODE_PRIVATE).edit()
+            .putString("selected_vpngate_ip", best.ip)
+            .putString("selected_vpngate_country", best.country)
+            .putString("selected_vpngate_config", best.openVpnConfigBase64)
+            .putInt("selected_protocol", 2)
+            .apply()
+        protocolPicker.setSelection(2)
+        serverDirectoryStatus.text = "Best directory-ranked no-login relay selected: \${best.country} · \${best.ip}. Ranking uses published ping/speed, not a live phone test."
+        showStatus("Best public relay selected · OpenVPN engine still required to connect")
     }
 
     private fun renderPublicServers() {
