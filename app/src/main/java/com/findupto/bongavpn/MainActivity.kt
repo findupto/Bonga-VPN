@@ -24,6 +24,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.work.WorkManager
 
 class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
@@ -96,6 +97,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("vpn_state", MODE_PRIVATE)
+        PublicServerRefreshWorker.schedule(this)
+        cachedPublicServers = PublicServerRefreshWorker.readCached(this)
         val bg = Color.rgb(8, 16, 31)
         val white = Color.WHITE
         val muted = Color.rgb(157, 174, 198)
@@ -422,6 +425,10 @@ class MainActivity : ComponentActivity() {
         val scroll = ScrollView(this).apply { addView(root) }
         setContentView(scroll)
         showStatus(prefs.getString("status", "Disconnected") ?: "Disconnected")
+        if (cachedPublicServers.isNotEmpty()) {
+            serverDirectoryStatus.text = "Showing " + cachedPublicServers.size + " saved relays · checking for updates…"
+            renderPublicServers()
+        }
         refreshPublicServers()
     }
 
@@ -434,6 +441,7 @@ class MainActivity : ComponentActivity() {
                 val servers = PublicVpnDirectory.fetch()
                 runOnUiThread {
                     cachedPublicServers = servers
+                    PublicServerRefreshWorker.saveCached(this@MainActivity, servers)
                     serverDirectoryStatus.text = if (servers.isEmpty()) "No servers returned. Try again later."
                     else "${servers.size} VPN Gate profiles · volunteer relays · directory-reported metrics, not phone tests."
                     renderPublicServers()
